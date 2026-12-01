@@ -49,12 +49,28 @@ The most complete doc is available here: https://capgo.app/docs/plugins/admob/
 
 | Plugin version | Capacitor compatibility | Maintained |
 | -------------- | ----------------------- | ---------- |
-| v8.\*.\*       | v8.\*.\*                | ✅          |
+| v9.\*.\* | v9.\*.\* | ✅ |
+| v8.\*.\* | v8.\*.\* | On demand |
 | v7.\*.\*       | v7.\*.\*                | On demand   |
 | v6.\*.\*       | v6.\*.\*                | ❌          |
 | v5.\*.\*       | v5.\*.\*                | ❌          |
 
-> **Note:** The major version of this plugin follows the major version of Capacitor. Use the version that matches your Capacitor installation (e.g., plugin v8 for Capacitor 8). Only the latest major version is actively maintained.
+> **Note:** The major version of this plugin follows the major version of Capacitor. Use the version that matches your Capacitor installation (e.g., plugin v9 for Capacitor 9). Only the latest major version is actively maintained.
+
+## Migrating from v8 to v9
+
+v9 of `@capgo/capacitor-admob` targets Capacitor 9. Update Capacitor and this plugin together, then sync the native projects:
+
+```bash
+npm install @capacitor/core@^9.0.0 @capacitor/cli@^9.0.0 @capacitor/ios@^9.0.0 @capacitor/android@^9.0.0 @capgo/capacitor-admob@^9.0.0
+npx cap sync
+```
+
+Capacitor 9 needs Node.js 24+, iOS 16+ (Xcode 27) and Android minSdk 26 / compileSdk 37. Follow the official [Capacitor 9 update guide](https://capacitorjs.com/docs/updating/9-0) for the app side changes.
+
+APIs that were deprecated in v8 are removed in v9:
+
+- `AdmobConsentDebugGeography.NOT_EEA`: use `AdmobConsentDebugGeography.OTHER`.
 
 ## Install
 
@@ -665,7 +681,6 @@ Construct a type with a set of properties K of type T
 | -------------- | -------------- | --------------------------------------------------------------- |
 | **`DISABLED`** | <code>0</code> | Debug geography disabled.                                       |
 | **`EEA`**      | <code>1</code> | Geography appears as in EEA for debug devices.                  |
-| **`NOT_EEA`**  | <code>2</code> | Geography appears as not in EEA for debug devices.              |
 | **`US`**       | <code>3</code> | Geography appears as in a regulated US state for debug devices. |
 | **`OTHER`**    | <code>4</code> | Geography appears as OTHER for debug devices.                   |
 

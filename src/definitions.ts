@@ -93,12 +93,6 @@ export enum AdmobConsentDebugGeography {
   DISABLED = 0,
   /** Geography appears as in EEA for debug devices. */
   EEA = 1,
-  /**
-   * Geography appears as not in EEA for debug devices.
-   *
-   * @deprecated Use OTHER instead.
-   */
-  NOT_EEA = 2,
   /** Geography appears as in a regulated US state for debug devices. */
   US = 3,
   /** Geography appears as OTHER for debug devices. */

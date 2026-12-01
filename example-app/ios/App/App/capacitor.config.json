@@ -1,22 +1,14 @@
 {
 	"appId": "app.capgo.admob",
-	"appName": "Admob Example",
+	"appName": "@capgo/capacitor-admob",
 	"webDir": "dist",
 	"plugins": {
 		"SplashScreen": {
-			"launchAutoHide": false
-		},
-		"CapacitorUpdater": {
-			"appId": "app.capgo.admob",
-			"autoUpdate": true,
-			"autoSplashscreen": true,
-			"directUpdate": "always",
-			"version": "1.0.0"
+			"launchAutoHide": true
 		}
 	},
 	"packageClassList": [
 		"AdmobPlusPlugin",
-		"CapacitorUpdaterPlugin",
 		"SplashScreenPlugin"
 	]
 }
