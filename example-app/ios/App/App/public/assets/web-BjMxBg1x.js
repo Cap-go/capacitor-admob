@@ -1,4 +1,4 @@
-import { t as WebPlugin } from "./index-LtylxEFG.js";
+import { t as WebPlugin } from "./index-C9oFqPgz.js";
 // node_modules/.bun/@capgo+capacitor-admob@file+..+3a7ef322fa77d354/node_modules/@capgo/capacitor-admob/dist/esm/web.js
 var AdMobPlusWeb = class extends WebPlugin {
 	addListener(eventName, listenerFunc) {

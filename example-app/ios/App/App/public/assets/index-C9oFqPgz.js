@@ -28,957 +28,6 @@
 		fetch(link.href, fetchOpts);
 	}
 })();
-// node_modules/.bun/@capacitor+core@8.6.3/node_modules/@capacitor/core/dist/index.js
-/*! Capacitor: https://capacitorjs.com/ - MIT License */
-var ExceptionCode$1;
-(function(ExceptionCode) {
-	/**
-	* API is not implemented.
-	*
-	* This usually means the API can't be used because it is not implemented for
-	* the current platform.
-	*/
-	ExceptionCode["Unimplemented"] = "UNIMPLEMENTED";
-	/**
-	* API is not available.
-	*
-	* This means the API can't be used right now because:
-	*   - it is currently missing a prerequisite, such as network connectivity
-	*   - it requires a particular platform or browser version
-	*/
-	ExceptionCode["Unavailable"] = "UNAVAILABLE";
-})(ExceptionCode$1 || (ExceptionCode$1 = {}));
-var CapacitorException$1 = class extends Error {
-	constructor(message, code, data) {
-		super(message);
-		this.message = message;
-		this.code = code;
-		this.data = data;
-	}
-};
-var getPlatformId$1 = (win) => {
-	var _a, _b;
-	if (win === null || win === void 0 ? void 0 : win.androidBridge) return "android";
-	else if ((_b = (_a = win === null || win === void 0 ? void 0 : win.webkit) === null || _a === void 0 ? void 0 : _a.messageHandlers) === null || _b === void 0 ? void 0 : _b.bridge) return "ios";
-	else return "web";
-};
-var createCapacitor$1 = (win) => {
-	const capCustomPlatform = win.CapacitorCustomPlatform || null;
-	const cap = win.Capacitor || {};
-	const Plugins = cap.Plugins = cap.Plugins || {};
-	const getPlatform = () => {
-		return capCustomPlatform !== null ? capCustomPlatform.name : getPlatformId$1(win);
-	};
-	const isNativePlatform = () => getPlatform() !== "web";
-	const isPluginAvailable = (pluginName) => {
-		const plugin = registeredPlugins.get(pluginName);
-		if (plugin === null || plugin === void 0 ? void 0 : plugin.platforms.has(getPlatform())) return true;
-		if (getPluginHeader(pluginName)) return true;
-		return false;
-	};
-	const getPluginHeader = (pluginName) => {
-		var _a;
-		return (_a = cap.PluginHeaders) === null || _a === void 0 ? void 0 : _a.find((h) => h.name === pluginName);
-	};
-	const handleError = (err) => win.console.error(err);
-	const registeredPlugins = /* @__PURE__ */ new Map();
-	const registerPlugin = (pluginName, jsImplementations = {}) => {
-		const registeredPlugin = registeredPlugins.get(pluginName);
-		if (registeredPlugin) {
-			console.warn(`Capacitor plugin "${pluginName}" already registered. Cannot register plugins twice.`);
-			return registeredPlugin.proxy;
-		}
-		const platform = getPlatform();
-		const pluginHeader = getPluginHeader(pluginName);
-		let jsImplementation;
-		const loadPluginImplementation = async () => {
-			if (!jsImplementation && platform in jsImplementations) jsImplementation = typeof jsImplementations[platform] === "function" ? jsImplementation = await jsImplementations[platform]() : jsImplementation = jsImplementations[platform];
-			else if (capCustomPlatform !== null && !jsImplementation && "web" in jsImplementations) jsImplementation = typeof jsImplementations["web"] === "function" ? jsImplementation = await jsImplementations["web"]() : jsImplementation = jsImplementations["web"];
-			return jsImplementation;
-		};
-		const createPluginMethod = (impl, prop) => {
-			var _a, _b;
-			if (pluginHeader) {
-				const methodHeader = pluginHeader === null || pluginHeader === void 0 ? void 0 : pluginHeader.methods.find((m) => prop === m.name);
-				if (methodHeader) {
-					if (methodHeader.rtype === "promise") return (options) => cap.nativePromise(pluginName, prop.toString(), options);
-					else return (options, callback) => cap.nativeCallback(pluginName, prop.toString(), options, callback);
-				} else if (impl) return (_a = impl[prop]) === null || _a === void 0 ? void 0 : _a.bind(impl);
-			} else if (impl) return (_b = impl[prop]) === null || _b === void 0 ? void 0 : _b.bind(impl);
-			else throw new CapacitorException$1(`"${pluginName}" plugin is not implemented on ${platform}`, ExceptionCode$1.Unimplemented);
-		};
-		const createPluginMethodWrapper = (prop) => {
-			let remove;
-			const wrapper = (...args) => {
-				const p = loadPluginImplementation().then((impl) => {
-					const fn = createPluginMethod(impl, prop);
-					if (fn) {
-						const p = fn(...args);
-						remove = p === null || p === void 0 ? void 0 : p.remove;
-						return p;
-					} else throw new CapacitorException$1(`"${pluginName}.${prop}()" is not implemented on ${platform}`, ExceptionCode$1.Unimplemented);
-				});
-				if (prop === "addListener") p.remove = async () => remove();
-				return p;
-			};
-			wrapper.toString = () => `${prop.toString()}() { [capacitor code] }`;
-			Object.defineProperty(wrapper, "name", {
-				value: prop,
-				writable: false,
-				configurable: false
-			});
-			return wrapper;
-		};
-		const addListener = createPluginMethodWrapper("addListener");
-		const removeListener = createPluginMethodWrapper("removeListener");
-		const addListenerNative = (eventName, callback) => {
-			const call = addListener({ eventName }, callback).then((callbackId) => callbackId);
-			const remove = async () => {
-				const callbackId = await call;
-				await removeListener({
-					eventName,
-					callbackId
-				});
-			};
-			const p = new Promise((resolve) => call.then(() => resolve({ remove })));
-			p.remove = async () => {
-				console.warn(`Using addListener() without 'await' is deprecated.`);
-				await remove();
-			};
-			return p;
-		};
-		const proxy = new Proxy({}, { get(_, prop) {
-			switch (prop) {
-				case "$$typeof": return;
-				case "toJSON": return () => ({});
-				case "addListener": return pluginHeader ? addListenerNative : addListener;
-				case "removeListener": return removeListener;
-				default: return createPluginMethodWrapper(prop);
-			}
-		} });
-		Plugins[pluginName] = proxy;
-		registeredPlugins.set(pluginName, {
-			name: pluginName,
-			proxy,
-			platforms: /* @__PURE__ */ new Set([...Object.keys(jsImplementations), ...pluginHeader ? [platform] : []])
-		});
-		return proxy;
-	};
-	if (!cap.convertFileSrc) cap.convertFileSrc = (filePath) => filePath;
-	cap.getPlatform = getPlatform;
-	cap.handleError = handleError;
-	cap.isNativePlatform = isNativePlatform;
-	cap.isPluginAvailable = isPluginAvailable;
-	cap.registerPlugin = registerPlugin;
-	cap.Exception = CapacitorException$1;
-	cap.DEBUG = !!cap.DEBUG;
-	cap.isLoggingEnabled = !!cap.isLoggingEnabled;
-	return cap;
-};
-var initCapacitorGlobal$1 = (win) => win.Capacitor = createCapacitor$1(win);
-var Capacitor$1 = /*#__PURE__*/ initCapacitorGlobal$1(typeof globalThis !== "undefined" ? globalThis : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : typeof global !== "undefined" ? global : {});
-var registerPlugin$1 = Capacitor$1.registerPlugin;
-/**
-* Base class web plugins should extend.
-*/
-var WebPlugin$1 = class {
-	constructor() {
-		this.listeners = {};
-		this.retainedEventArguments = {};
-		this.windowListeners = {};
-	}
-	addListener(eventName, listenerFunc) {
-		let firstListener = false;
-		if (!this.listeners[eventName]) {
-			this.listeners[eventName] = [];
-			firstListener = true;
-		}
-		this.listeners[eventName].push(listenerFunc);
-		const windowListener = this.windowListeners[eventName];
-		if (windowListener && !windowListener.registered) this.addWindowListener(windowListener);
-		if (firstListener) this.sendRetainedArgumentsForEvent(eventName);
-		const remove = async () => this.removeListener(eventName, listenerFunc);
-		return Promise.resolve({ remove });
-	}
-	async removeAllListeners() {
-		this.listeners = {};
-		for (const listener in this.windowListeners) this.removeWindowListener(this.windowListeners[listener]);
-		this.windowListeners = {};
-	}
-	notifyListeners(eventName, data, retainUntilConsumed) {
-		const listeners = this.listeners[eventName];
-		if (!listeners) {
-			if (retainUntilConsumed) {
-				let args = this.retainedEventArguments[eventName];
-				if (!args) args = [];
-				args.push(data);
-				this.retainedEventArguments[eventName] = args;
-			}
-			return;
-		}
-		listeners.forEach((listener) => listener(data));
-	}
-	hasListeners(eventName) {
-		var _a;
-		return !!((_a = this.listeners[eventName]) === null || _a === void 0 ? void 0 : _a.length);
-	}
-	registerWindowListener(windowEventName, pluginEventName) {
-		this.windowListeners[pluginEventName] = {
-			registered: false,
-			windowEventName,
-			pluginEventName,
-			handler: (event) => {
-				this.notifyListeners(pluginEventName, event);
-			}
-		};
-	}
-	unimplemented(msg = "not implemented") {
-		return new Capacitor$1.Exception(msg, ExceptionCode$1.Unimplemented);
-	}
-	unavailable(msg = "not available") {
-		return new Capacitor$1.Exception(msg, ExceptionCode$1.Unavailable);
-	}
-	async removeListener(eventName, listenerFunc) {
-		const listeners = this.listeners[eventName];
-		if (!listeners) return;
-		const index = listeners.indexOf(listenerFunc);
-		if (index !== -1) this.listeners[eventName].splice(index, 1);
-		if (!this.listeners[eventName].length) this.removeWindowListener(this.windowListeners[eventName]);
-	}
-	addWindowListener(handle) {
-		window.addEventListener(handle.windowEventName, handle.handler);
-		handle.registered = true;
-	}
-	removeWindowListener(handle) {
-		if (!handle) return;
-		window.removeEventListener(handle.windowEventName, handle.handler);
-		handle.registered = false;
-	}
-	sendRetainedArgumentsForEvent(eventName) {
-		const args = this.retainedEventArguments[eventName];
-		if (!args) return;
-		delete this.retainedEventArguments[eventName];
-		args.forEach((arg) => {
-			this.notifyListeners(eventName, arg);
-		});
-	}
-};
-/******** END WEB VIEW PLUGIN ********/
-/******** COOKIES PLUGIN ********/
-/**
-* Safely web encode a string value (inspired by js-cookie)
-* @param str The string value to encode
-*/
-var encode$1 = (str) => encodeURIComponent(str).replace(/%(2[346B]|5E|60|7C)/g, decodeURIComponent).replace(/[()]/g, escape);
-/**
-* Safely web decode a string value (inspired by js-cookie)
-* @param str The string value to decode
-*/
-var decode$1 = (str) => str.replace(/(%[\dA-F]{2})+/gi, decodeURIComponent);
-var CapacitorCookiesPluginWeb$1 = class extends WebPlugin$1 {
-	async getCookies() {
-		const cookies = document.cookie;
-		const cookieMap = {};
-		cookies.split(";").forEach((cookie) => {
-			if (cookie.length <= 0) return;
-			let [key, value] = cookie.replace(/=/, "CAP_COOKIE").split("CAP_COOKIE");
-			key = decode$1(key).trim();
-			value = decode$1(value).trim();
-			cookieMap[key] = value;
-		});
-		return cookieMap;
-	}
-	async setCookie(options) {
-		try {
-			const encodedKey = encode$1(options.key);
-			const encodedValue = encode$1(options.value);
-			const expires = options.expires ? `; expires=${options.expires.replace("expires=", "")}` : "";
-			const path = (options.path || "/").replace("path=", "");
-			const domain = options.url != null && options.url.length > 0 ? `domain=${options.url}` : "";
-			document.cookie = `${encodedKey}=${encodedValue || ""}${expires}; path=${path}; ${domain};`;
-		} catch (error) {
-			return Promise.reject(error);
-		}
-	}
-	async deleteCookie(options) {
-		try {
-			document.cookie = `${options.key}=; Max-Age=0`;
-		} catch (error) {
-			return Promise.reject(error);
-		}
-	}
-	async clearCookies() {
-		try {
-			const cookies = document.cookie.split(";") || [];
-			for (const cookie of cookies) document.cookie = cookie.replace(/^ +/, "").replace(/=.*/, `=;expires=${(/* @__PURE__ */ new Date()).toUTCString()};path=/`);
-		} catch (error) {
-			return Promise.reject(error);
-		}
-	}
-	async clearAllCookies() {
-		try {
-			await this.clearCookies();
-		} catch (error) {
-			return Promise.reject(error);
-		}
-	}
-};
-registerPlugin$1("CapacitorCookies", { web: () => new CapacitorCookiesPluginWeb$1() });
-/**
-* Read in a Blob value and return it as a base64 string
-* @param blob The blob value to convert to a base64 string
-*/
-var readBlobAsBase64$1 = async (blob) => new Promise((resolve, reject) => {
-	const reader = new FileReader();
-	reader.onload = () => {
-		const base64String = reader.result;
-		resolve(base64String.indexOf(",") >= 0 ? base64String.split(",")[1] : base64String);
-	};
-	reader.onerror = (error) => reject(error);
-	reader.readAsDataURL(blob);
-});
-/**
-* Normalize an HttpHeaders map by lowercasing all of the values
-* @param headers The HttpHeaders object to normalize
-*/
-var normalizeHttpHeaders$1 = (headers = {}) => {
-	const originalKeys = Object.keys(headers);
-	return Object.keys(headers).map((k) => k.toLocaleLowerCase()).reduce((acc, key, index) => {
-		acc[key] = headers[originalKeys[index]];
-		return acc;
-	}, {});
-};
-/**
-* Builds a string of url parameters that
-* @param params A map of url parameters
-* @param shouldEncode true if you should encodeURIComponent() the values (true by default)
-*/
-var buildUrlParams$1 = (params, shouldEncode = true) => {
-	if (!params) return null;
-	return Object.entries(params).reduce((accumulator, entry) => {
-		const [key, value] = entry;
-		let encodedValue;
-		let item;
-		if (Array.isArray(value)) {
-			item = "";
-			value.forEach((str) => {
-				encodedValue = shouldEncode ? encodeURIComponent(str) : str;
-				item += `${key}=${encodedValue}&`;
-			});
-			item.slice(0, -1);
-		} else {
-			encodedValue = shouldEncode ? encodeURIComponent(value) : value;
-			item = `${key}=${encodedValue}`;
-		}
-		return `${accumulator}&${item}`;
-	}, "").substr(1);
-};
-/**
-* Build the RequestInit object based on the options passed into the initial request
-* @param options The Http plugin options
-* @param extra Any extra RequestInit values
-*/
-var buildRequestInit$1 = (options, extra = {}) => {
-	const output = Object.assign({
-		method: options.method || "GET",
-		headers: options.headers
-	}, extra);
-	const type = normalizeHttpHeaders$1(options.headers)["content-type"] || "";
-	if (typeof options.data === "string") output.body = options.data;
-	else if (type.includes("application/x-www-form-urlencoded")) {
-		const params = new URLSearchParams();
-		for (const [key, value] of Object.entries(options.data || {})) params.set(key, value);
-		output.body = params.toString();
-	} else if (type.includes("multipart/form-data") || options.data instanceof FormData) {
-		const form = new FormData();
-		if (options.data instanceof FormData) options.data.forEach((value, key) => {
-			form.append(key, value);
-		});
-		else for (const key of Object.keys(options.data)) form.append(key, options.data[key]);
-		output.body = form;
-		const headers = new Headers(output.headers);
-		headers.delete("content-type");
-		output.headers = headers;
-	} else if (type.includes("application/json") || typeof options.data === "object") output.body = JSON.stringify(options.data);
-	return output;
-};
-var CapacitorHttpPluginWeb$1 = class extends WebPlugin$1 {
-	/**
-	* Perform an Http request given a set of options
-	* @param options Options to build the HTTP request
-	*/
-	async request(options) {
-		const requestInit = buildRequestInit$1(options, options.webFetchExtra);
-		const urlParams = buildUrlParams$1(options.params, options.shouldEncodeUrlParams);
-		const url = urlParams ? `${options.url}?${urlParams}` : options.url;
-		const response = await fetch(url, requestInit);
-		const contentType = response.headers.get("content-type") || "";
-		let { responseType = "text" } = response.ok ? options : {};
-		if (contentType.includes("application/json")) responseType = "json";
-		let data;
-		let blob;
-		switch (responseType) {
-			case "arraybuffer":
-			case "blob":
-				blob = await response.blob();
-				data = await readBlobAsBase64$1(blob);
-				break;
-			case "json":
-				data = await response.json();
-				break;
-			default: data = await response.text();
-		}
-		const headers = {};
-		response.headers.forEach((value, key) => {
-			headers[key] = value;
-		});
-		return {
-			data,
-			headers,
-			status: response.status,
-			url: response.url
-		};
-	}
-	/**
-	* Perform an Http GET request given a set of options
-	* @param options Options to build the HTTP request
-	*/
-	async get(options) {
-		return this.request(Object.assign(Object.assign({}, options), { method: "GET" }));
-	}
-	/**
-	* Perform an Http POST request given a set of options
-	* @param options Options to build the HTTP request
-	*/
-	async post(options) {
-		return this.request(Object.assign(Object.assign({}, options), { method: "POST" }));
-	}
-	/**
-	* Perform an Http PUT request given a set of options
-	* @param options Options to build the HTTP request
-	*/
-	async put(options) {
-		return this.request(Object.assign(Object.assign({}, options), { method: "PUT" }));
-	}
-	/**
-	* Perform an Http PATCH request given a set of options
-	* @param options Options to build the HTTP request
-	*/
-	async patch(options) {
-		return this.request(Object.assign(Object.assign({}, options), { method: "PATCH" }));
-	}
-	/**
-	* Perform an Http DELETE request given a set of options
-	* @param options Options to build the HTTP request
-	*/
-	async delete(options) {
-		return this.request(Object.assign(Object.assign({}, options), { method: "DELETE" }));
-	}
-};
-registerPlugin$1("CapacitorHttp", { web: () => new CapacitorHttpPluginWeb$1() });
-/******** END HTTP PLUGIN ********/
-/******** SYSTEM BARS PLUGIN ********/
-/**
-* Available status bar styles.
-*/
-var SystemBarsStyle$1;
-(function(SystemBarsStyle) {
-	/**
-	* Light system bar content on a dark background.
-	*
-	* @since 8.0.0
-	*/
-	SystemBarsStyle["Dark"] = "DARK";
-	/**
-	* For dark system bar content on a light background.
-	*
-	* @since 8.0.0
-	*/
-	SystemBarsStyle["Light"] = "LIGHT";
-	/**
-	* The style is based on the device appearance or the underlying content.
-	* If the device is using Dark mode, the system bars content will be light.
-	* If the device is using Light mode, the system bars content will be dark.
-	*
-	* @since 8.0.0
-	*/
-	SystemBarsStyle["Default"] = "DEFAULT";
-})(SystemBarsStyle$1 || (SystemBarsStyle$1 = {}));
-/**
-* Available system bar types.
-*/
-var SystemBarType$1;
-(function(SystemBarType) {
-	/**
-	* The top status bar on both Android and iOS.
-	*
-	* @since 8.0.0
-	*/
-	SystemBarType["StatusBar"] = "StatusBar";
-	/**
-	* The navigation bar (or gesture bar on iOS) on both Android and iOS.
-	*
-	* @since 8.0.0
-	*/
-	SystemBarType["NavigationBar"] = "NavigationBar";
-})(SystemBarType$1 || (SystemBarType$1 = {}));
-var SystemBarsPluginWeb$1 = class extends WebPlugin$1 {
-	async setStyle() {
-		this.unavailable("not available for web");
-	}
-	async setAnimation() {
-		this.unavailable("not available for web");
-	}
-	async show() {
-		this.unavailable("not available for web");
-	}
-	async hide() {
-		this.unavailable("not available for web");
-	}
-};
-registerPlugin$1("SystemBars", { web: () => new SystemBarsPluginWeb$1() });
-// node_modules/.bun/@capgo+capacitor-updater@8.54.2+1d2841335984e9f5/node_modules/@capgo/capacitor-updater/dist/esm/history.js
-var KEEP_FLAG_KEY = "__capgo_keep_url_path_after_reload";
-var HISTORY_STORAGE_KEY = "__capgo_history_stack__";
-var MAX_STACK_ENTRIES = 100;
-if (typeof window !== "undefined" && typeof document !== "undefined" && typeof history !== "undefined") {
-	const win = window;
-	if (!win.__capgoHistoryPatched) {
-		win.__capgoHistoryPatched = true;
-		const isFeatureConfigured = () => {
-			try {
-				if (win.__capgoKeepUrlPathAfterReload) return true;
-			} catch (_a) {}
-			try {
-				return window.localStorage.getItem(KEEP_FLAG_KEY) === "1";
-			} catch (_b) {
-				return false;
-			}
-		};
-		const readStored = () => {
-			try {
-				const raw = window.sessionStorage.getItem(HISTORY_STORAGE_KEY);
-				if (!raw) return {
-					stack: [],
-					index: -1
-				};
-				const parsed = JSON.parse(raw);
-				if (!parsed || !Array.isArray(parsed.stack) || typeof parsed.index !== "number") return {
-					stack: [],
-					index: -1
-				};
-				return parsed;
-			} catch (_a) {
-				return {
-					stack: [],
-					index: -1
-				};
-			}
-		};
-		const writeStored = (stack, index) => {
-			try {
-				window.sessionStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify({
-					stack,
-					index
-				}));
-			} catch (_a) {}
-		};
-		const clearStored = () => {
-			try {
-				window.sessionStorage.removeItem(HISTORY_STORAGE_KEY);
-			} catch (_a) {}
-		};
-		const normalize = (url) => {
-			try {
-				const base = url !== null && url !== void 0 ? url : window.location.href;
-				const parsed = new URL(base instanceof URL ? base.toString() : base, window.location.href);
-				return `${parsed.pathname}${parsed.search}${parsed.hash}`;
-			} catch (_a) {
-				return null;
-			}
-		};
-		const trimStack = (stack, index) => {
-			if (stack.length <= MAX_STACK_ENTRIES) return {
-				stack,
-				index
-			};
-			const start = stack.length - MAX_STACK_ENTRIES;
-			return {
-				stack: stack.slice(start),
-				index: Math.max(0, index - start)
-			};
-		};
-		const runWhenReady = (fn) => {
-			if (document.readyState === "complete" || document.readyState === "interactive") fn();
-			else window.addEventListener("DOMContentLoaded", fn, { once: true });
-		};
-		let featureActive = false;
-		let isRestoring = false;
-		let restoreScheduled = false;
-		const ensureCurrentTracked = () => {
-			if (!featureActive) return;
-			const stored = readStored();
-			const current = normalize();
-			if (!current) return;
-			if (stored.stack.length === 0) {
-				stored.stack.push(current);
-				stored.index = 0;
-				writeStored(stored.stack, stored.index);
-				return;
-			}
-			if (stored.index < 0 || stored.index >= stored.stack.length) stored.index = stored.stack.length - 1;
-			if (stored.stack[stored.index] !== current) {
-				stored.stack[stored.index] = current;
-				writeStored(stored.stack, stored.index);
-			}
-		};
-		const record = (url, replace) => {
-			if (!featureActive || isRestoring) return;
-			const normalized = normalize(url);
-			if (!normalized) return;
-			let { stack, index } = readStored();
-			if (stack.length === 0) {
-				stack.push(normalized);
-				index = stack.length - 1;
-			} else if (replace) {
-				if (index < 0 || index >= stack.length) index = stack.length - 1;
-				stack[index] = normalized;
-			} else if (index >= stack.length - 1) {
-				stack.push(normalized);
-				index = stack.length - 1;
-			} else {
-				stack = stack.slice(0, index + 1);
-				stack.push(normalized);
-				index = stack.length - 1;
-			}
-			({stack, index} = trimStack(stack, index));
-			writeStored(stack, index);
-		};
-		const restoreHistory = () => {
-			if (!featureActive || isRestoring) return;
-			const stored = readStored();
-			if (stored.stack.length === 0) {
-				ensureCurrentTracked();
-				return;
-			}
-			const targetIndex = stored.index >= 0 && stored.index < stored.stack.length ? stored.index : stored.stack.length - 1;
-			const normalizedCurrent = normalize();
-			if (stored.stack.length === 1 && normalizedCurrent === stored.stack[0]) return;
-			const firstEntry = stored.stack[0];
-			if (!firstEntry) return;
-			isRestoring = true;
-			try {
-				history.replaceState(history.state, document.title, firstEntry);
-				for (let i = 1; i < stored.stack.length; i += 1) history.pushState(history.state, document.title, stored.stack[i]);
-			} catch (_a) {
-				isRestoring = false;
-				return;
-			}
-			isRestoring = false;
-			const offset = targetIndex - (stored.stack.length - 1);
-			if (offset !== 0) history.go(offset);
-			else {
-				history.replaceState(history.state, document.title, stored.stack[targetIndex]);
-				window.dispatchEvent(new PopStateEvent("popstate"));
-			}
-		};
-		const scheduleRestore = () => {
-			if (!featureActive || restoreScheduled) return;
-			restoreScheduled = true;
-			runWhenReady(() => {
-				restoreScheduled = false;
-				restoreHistory();
-			});
-		};
-		let originalPushState = null;
-		let originalReplaceState = null;
-		const popstateHandler = () => {
-			if (!featureActive || isRestoring) return;
-			const normalized = normalize();
-			if (!normalized) return;
-			const stored = readStored();
-			const idx = stored.stack.lastIndexOf(normalized);
-			if (idx >= 0) stored.index = idx;
-			else {
-				stored.stack.push(normalized);
-				stored.index = stored.stack.length - 1;
-			}
-			const trimmed = trimStack(stored.stack, stored.index);
-			writeStored(trimmed.stack, trimmed.index);
-		};
-		const patchHistory = () => {
-			if (originalPushState && originalReplaceState) return;
-			originalPushState = history.pushState;
-			originalReplaceState = history.replaceState;
-			history.pushState = function pushStatePatched(state, title, url) {
-				const result = originalPushState === null || originalPushState === void 0 ? void 0 : originalPushState.call(history, state, title, url);
-				record(url, false);
-				return result;
-			};
-			history.replaceState = function replaceStatePatched(state, title, url) {
-				const result = originalReplaceState === null || originalReplaceState === void 0 ? void 0 : originalReplaceState.call(history, state, title, url);
-				record(url, true);
-				return result;
-			};
-			window.addEventListener("popstate", popstateHandler);
-		};
-		const unpatchHistory = () => {
-			if (originalPushState) {
-				history.pushState = originalPushState;
-				originalPushState = null;
-			}
-			if (originalReplaceState) {
-				history.replaceState = originalReplaceState;
-				originalReplaceState = null;
-			}
-			window.removeEventListener("popstate", popstateHandler);
-		};
-		const setFeatureActive = (enabled) => {
-			if (featureActive === enabled) {
-				if (featureActive) {
-					ensureCurrentTracked();
-					scheduleRestore();
-				}
-				return;
-			}
-			featureActive = enabled;
-			if (featureActive) {
-				patchHistory();
-				ensureCurrentTracked();
-				scheduleRestore();
-			} else {
-				unpatchHistory();
-				clearStored();
-			}
-		};
-		window.addEventListener("CapacitorUpdaterKeepUrlPathAfterReload", (event) => {
-			var _a;
-			const evt = event;
-			const enabled = (_a = evt === null || evt === void 0 ? void 0 : evt.detail) === null || _a === void 0 ? void 0 : _a.enabled;
-			if (typeof enabled === "boolean") {
-				win.__capgoKeepUrlPathAfterReload = enabled;
-				setFeatureActive(enabled);
-			} else {
-				win.__capgoKeepUrlPathAfterReload = true;
-				setFeatureActive(true);
-			}
-		});
-		setFeatureActive(isFeatureConfigured());
-	}
-}
-// node_modules/.bun/@capgo+capacitor-updater@8.54.2+1d2841335984e9f5/node_modules/@capgo/capacitor-updater/dist/esm/definitions.js
-/**
-* Update availability status.
-*
-* @since 8.0.0
-*/
-var AppUpdateAvailability;
-(function(AppUpdateAvailability) {
-	/**
-	* Update availability is unknown.
-	* This typically means the check hasn't completed or failed.
-	*/
-	AppUpdateAvailability[AppUpdateAvailability["UNKNOWN"] = 0] = "UNKNOWN";
-	/**
-	* No update is available.
-	* The installed version is the latest.
-	*/
-	AppUpdateAvailability[AppUpdateAvailability["UPDATE_NOT_AVAILABLE"] = 1] = "UPDATE_NOT_AVAILABLE";
-	/**
-	* An update is available for download.
-	*/
-	AppUpdateAvailability[AppUpdateAvailability["UPDATE_AVAILABLE"] = 2] = "UPDATE_AVAILABLE";
-	/**
-	* An update is currently being downloaded or installed.
-	*/
-	AppUpdateAvailability[AppUpdateAvailability["UPDATE_IN_PROGRESS"] = 3] = "UPDATE_IN_PROGRESS";
-})(AppUpdateAvailability || (AppUpdateAvailability = {}));
-/**
-* Installation status for flexible updates (Android only).
-*
-* @since 8.0.0
-*/
-var FlexibleUpdateInstallStatus;
-(function(FlexibleUpdateInstallStatus) {
-	/**
-	* Unknown install status.
-	*/
-	FlexibleUpdateInstallStatus[FlexibleUpdateInstallStatus["UNKNOWN"] = 0] = "UNKNOWN";
-	/**
-	* Download is pending and will start soon.
-	*/
-	FlexibleUpdateInstallStatus[FlexibleUpdateInstallStatus["PENDING"] = 1] = "PENDING";
-	/**
-	* Download is in progress.
-	* Check `bytesDownloaded` and `totalBytesToDownload` for progress.
-	*/
-	FlexibleUpdateInstallStatus[FlexibleUpdateInstallStatus["DOWNLOADING"] = 2] = "DOWNLOADING";
-	/**
-	* The update is being installed.
-	*/
-	FlexibleUpdateInstallStatus[FlexibleUpdateInstallStatus["INSTALLING"] = 3] = "INSTALLING";
-	/**
-	* The update has been installed.
-	* The app needs to be restarted to use the new version.
-	*/
-	FlexibleUpdateInstallStatus[FlexibleUpdateInstallStatus["INSTALLED"] = 4] = "INSTALLED";
-	/**
-	* The update failed to download or install.
-	*/
-	FlexibleUpdateInstallStatus[FlexibleUpdateInstallStatus["FAILED"] = 5] = "FAILED";
-	/**
-	* The update was canceled by the user.
-	*/
-	FlexibleUpdateInstallStatus[FlexibleUpdateInstallStatus["CANCELED"] = 6] = "CANCELED";
-	/**
-	* The update has been downloaded and is ready to install.
-	* Call {@link CapacitorUpdaterPlugin.completeFlexibleUpdate} to install.
-	*/
-	FlexibleUpdateInstallStatus[FlexibleUpdateInstallStatus["DOWNLOADED"] = 11] = "DOWNLOADED";
-})(FlexibleUpdateInstallStatus || (FlexibleUpdateInstallStatus = {}));
-/**
-* Result codes for app update operations.
-*
-* @since 8.0.0
-*/
-var AppUpdateResultCode;
-(function(AppUpdateResultCode) {
-	/**
-	* The update completed successfully.
-	*/
-	AppUpdateResultCode[AppUpdateResultCode["OK"] = 0] = "OK";
-	/**
-	* The user canceled the update.
-	*/
-	AppUpdateResultCode[AppUpdateResultCode["CANCELED"] = 1] = "CANCELED";
-	/**
-	* The update failed.
-	*/
-	AppUpdateResultCode[AppUpdateResultCode["FAILED"] = 2] = "FAILED";
-	/**
-	* No update is available.
-	*/
-	AppUpdateResultCode[AppUpdateResultCode["NOT_AVAILABLE"] = 3] = "NOT_AVAILABLE";
-	/**
-	* The requested update type is not allowed.
-	* For example, trying to perform an immediate update when only flexible is allowed.
-	*/
-	AppUpdateResultCode[AppUpdateResultCode["NOT_ALLOWED"] = 4] = "NOT_ALLOWED";
-	/**
-	* Required information is missing.
-	* This can happen if {@link CapacitorUpdaterPlugin.getAppUpdateInfo} wasn't called first.
-	*/
-	AppUpdateResultCode[AppUpdateResultCode["INFO_MISSING"] = 5] = "INFO_MISSING";
-})(AppUpdateResultCode || (AppUpdateResultCode = {}));
-// \0vite/preload-helper.js
-var scriptRel = "modulepreload";
-var assetsURL = function(dep) {
-	return "/" + dep;
-};
-var seen = {};
-var failedCssLinks = {};
-var isCssPreloadUrl = function isCssPreloadUrl(url) {
-	return url.pathname.endsWith(".css");
-};
-var preloadOnce = function preloadOnce(seen, href, preload) {
-	if (href in seen) return seen[href];
-	const promise = preload();
-	if (!promise) {
-		seen[href] = void 0;
-		return;
-	}
-	const preloadPromise = promise.then(() => {
-		seen[href] = void 0;
-	}, (err) => {
-		delete seen[href];
-		throw err;
-	});
-	seen[href] = preloadPromise;
-	return preloadPromise;
-};
-var __vitePreload = function preload(baseModule, deps, importerUrl) {
-	let promise = Promise.resolve();
-	if (deps && deps.length > 0) {
-		let preloadedHrefs;
-		const cspNonceMeta = document.querySelector("meta[property=csp-nonce]");
-		const cspNonce = cspNonceMeta?.nonce || cspNonceMeta?.getAttribute("nonce");
-		function allSettled(promises) {
-			return Promise.all(promises.map((p) => Promise.resolve(p).then((value) => ({
-				status: "fulfilled",
-				value
-			}), (reason) => ({
-				status: "rejected",
-				reason
-			}))));
-		}
-		function importMetaResolve(specifier) {
-			if (import.meta.resolve) return new URL(import.meta.resolve(specifier));
-			return new URL(
-				specifier,
-				/** #__KEEP__ */
-				import.meta.url
-			);
-		}
-		promise = allSettled(deps.map((depString) => {
-			depString = assetsURL(depString, importerUrl);
-			const dep = importMetaResolve(depString);
-			const isCss = isCssPreloadUrl(dep);
-			return preloadOnce(seen, dep.href, () => {
-				if (preloadedHrefs === void 0) {
-					preloadedHrefs = {
-						all: /* @__PURE__ */ new Set(),
-						styles: /* @__PURE__ */ new Set()
-					};
-					const links = document.getElementsByTagName("link");
-					for (let i = links.length - 1; i >= 0; i--) {
-						const link = links[i];
-						preloadedHrefs.all.add(link.href);
-						if (link.rel === "stylesheet") preloadedHrefs.styles.add(link.href);
-					}
-				}
-				const preloadedHrefSet = isCss ? preloadedHrefs.styles : preloadedHrefs.all;
-				const failedCssLink = isCss ? failedCssLinks[dep.href] : void 0;
-				if (!failedCssLink && preloadedHrefSet.has(dep.href)) return;
-				const link = document.createElement("link");
-				link.rel = isCss ? "stylesheet" : scriptRel;
-				if (!isCss) link.as = "script";
-				link.crossOrigin = "";
-				link.href = dep.href;
-				if (cspNonce) link.setAttribute("nonce", cspNonce);
-				if (failedCssLink) delete failedCssLinks[dep.href];
-				if (failedCssLink?.isConnected) failedCssLink.replaceWith(link);
-				else document.head.appendChild(link);
-				if (isCss) return new Promise((res, rej) => {
-					const handleSettle = (e) => {
-						link.removeEventListener("load", handleSettle);
-						link.removeEventListener("error", handleSettle);
-						if (e.type === "error") {
-							failedCssLinks[dep.href] = link;
-							rej(/* @__PURE__ */ new Error(`Unable to preload CSS for ${dep}`));
-						} else res(e);
-					};
-					link.addEventListener("load", handleSettle);
-					link.addEventListener("error", handleSettle);
-				});
-			});
-		}).filter((p) => p !== void 0));
-	}
-	function handlePreloadError(err) {
-		const e = new Event("vite:preloadError", { cancelable: true });
-		e.payload = err;
-		window.dispatchEvent(e);
-		if (!e.defaultPrevented) throw err;
-	}
-	return promise.then((res) => {
-		for (const item of res || []) {
-			if (item.status !== "rejected") continue;
-			handlePreloadError(item.reason);
-		}
-		return baseModule().catch(handlePreloadError);
-	});
-};
-// node_modules/.bun/@capgo+capacitor-updater@8.54.2+1d2841335984e9f5/node_modules/@capgo/capacitor-updater/dist/esm/index.js
-var CapacitorUpdater = registerPlugin$1("CapacitorUpdater", { web: () => __vitePreload(() => import("./web-_Nh9zvc8.js").then((m) => new m.CapacitorUpdaterWeb()), []) });
 // node_modules/.bun/@capacitor+core@9.0.0/node_modules/@capacitor/core/dist/index.js
 /*! Capacitor: https://capacitorjs.com/ - MIT License */
 var ExceptionCode;
@@ -1488,8 +537,115 @@ var SystemBarsPluginWeb = class extends WebPlugin {
 	}
 };
 registerPlugin("SystemBars", { web: () => new SystemBarsPluginWeb() });
+// \0vite/preload-helper.js
+var scriptRel = "modulepreload";
+var assetsURL = function(dep) {
+	return "/" + dep;
+};
+var seen = {};
+var failedCssLinks = {};
+var isCssPreloadUrl = function isCssPreloadUrl(url) {
+	return url.pathname.endsWith(".css");
+};
+var preloadOnce = function preloadOnce(seen, href, preload) {
+	if (href in seen) return seen[href];
+	const promise = preload();
+	if (!promise) {
+		seen[href] = void 0;
+		return;
+	}
+	const preloadPromise = promise.then(() => {
+		seen[href] = void 0;
+	}, (err) => {
+		delete seen[href];
+		throw err;
+	});
+	seen[href] = preloadPromise;
+	return preloadPromise;
+};
+var __vitePreload = function preload(baseModule, deps, importerUrl) {
+	let promise = Promise.resolve();
+	if (deps && deps.length > 0) {
+		let preloadedHrefs;
+		const cspNonceMeta = document.querySelector("meta[property=csp-nonce]");
+		const cspNonce = cspNonceMeta?.nonce || cspNonceMeta?.getAttribute("nonce");
+		function allSettled(promises) {
+			return Promise.all(promises.map((p) => Promise.resolve(p).then((value) => ({
+				status: "fulfilled",
+				value
+			}), (reason) => ({
+				status: "rejected",
+				reason
+			}))));
+		}
+		function importMetaResolve(specifier) {
+			if (import.meta.resolve) return new URL(import.meta.resolve(specifier));
+			return new URL(
+				specifier,
+				/** #__KEEP__ */
+				import.meta.url
+			);
+		}
+		promise = allSettled(deps.map((depString) => {
+			depString = assetsURL(depString, importerUrl);
+			const dep = importMetaResolve(depString);
+			const isCss = isCssPreloadUrl(dep);
+			return preloadOnce(seen, dep.href, () => {
+				if (preloadedHrefs === void 0) {
+					preloadedHrefs = {
+						all: /* @__PURE__ */ new Set(),
+						styles: /* @__PURE__ */ new Set()
+					};
+					const links = document.getElementsByTagName("link");
+					for (let i = links.length - 1; i >= 0; i--) {
+						const link = links[i];
+						preloadedHrefs.all.add(link.href);
+						if (link.rel === "stylesheet") preloadedHrefs.styles.add(link.href);
+					}
+				}
+				const preloadedHrefSet = isCss ? preloadedHrefs.styles : preloadedHrefs.all;
+				const failedCssLink = isCss ? failedCssLinks[dep.href] : void 0;
+				if (!failedCssLink && preloadedHrefSet.has(dep.href)) return;
+				const link = document.createElement("link");
+				link.rel = isCss ? "stylesheet" : scriptRel;
+				if (!isCss) link.as = "script";
+				link.crossOrigin = "";
+				link.href = dep.href;
+				if (cspNonce) link.setAttribute("nonce", cspNonce);
+				if (failedCssLink) delete failedCssLinks[dep.href];
+				if (failedCssLink?.isConnected) failedCssLink.replaceWith(link);
+				else document.head.appendChild(link);
+				if (isCss) return new Promise((res, rej) => {
+					const handleSettle = (e) => {
+						link.removeEventListener("load", handleSettle);
+						link.removeEventListener("error", handleSettle);
+						if (e.type === "error") {
+							failedCssLinks[dep.href] = link;
+							rej(/* @__PURE__ */ new Error(`Unable to preload CSS for ${dep}`));
+						} else res(e);
+					};
+					link.addEventListener("load", handleSettle);
+					link.addEventListener("error", handleSettle);
+				});
+			});
+		}).filter((p) => p !== void 0));
+	}
+	function handlePreloadError(err) {
+		const e = new Event("vite:preloadError", { cancelable: true });
+		e.payload = err;
+		window.dispatchEvent(e);
+		if (!e.defaultPrevented) throw err;
+	}
+	return promise.then((res) => {
+		for (const item of res || []) {
+			if (item.status !== "rejected") continue;
+			handlePreloadError(item.reason);
+		}
+		return baseModule().catch(handlePreloadError);
+	});
+};
 // node_modules/.bun/@capgo+capacitor-admob@file+..+3a7ef322fa77d354/node_modules/@capgo/capacitor-admob/dist/esm/plugin-instance.js
-var AdMob = registerPlugin("AdMobPlus", { web: () => __vitePreload(() => import("./web-DA2y6DME.js").then((m) => new m.AdMobPlusWeb()), []) });
+var AdMob = registerPlugin("AdMobPlus", { web: () => __vitePreload(() => import("./web-BjMxBg1x.js").then((m) => new m.AdMobPlusWeb()), []) });
 var started = false;
 var startPromise = null;
 var start = AdMob.start.bind(AdMob);
@@ -1578,12 +734,6 @@ var AdmobConsentDebugGeography;
 	AdmobConsentDebugGeography[AdmobConsentDebugGeography["DISABLED"] = 0] = "DISABLED";
 	/** Geography appears as in EEA for debug devices. */
 	AdmobConsentDebugGeography[AdmobConsentDebugGeography["EEA"] = 1] = "EEA";
-	/**
-	* Geography appears as not in EEA for debug devices.
-	*
-	* @deprecated Use OTHER instead.
-	*/
-	AdmobConsentDebugGeography[AdmobConsentDebugGeography["NOT_EEA"] = 2] = "NOT_EEA";
 	/** Geography appears as in a regulated US state for debug devices. */
 	AdmobConsentDebugGeography[AdmobConsentDebugGeography["US"] = 3] = "US";
 	/** Geography appears as OTHER for debug devices. */
@@ -1898,6 +1048,7 @@ var RewardedInterstitialAd = class extends MobileAd {
 };
 RewardedInterstitialAd.cls = "RewardedInterstitialAd";
 // src/js/example.js
+var CapacitorUpdater = { notifyAppReady: async () => void 0 };
 var ui = {
 	start: document.getElementById("startButton"),
 	configure: document.getElementById("configureButton"),
@@ -2278,10 +1429,10 @@ ui.clearLog.addEventListener("click", () => {
 });
 registerEventListeners();
 log("AdMob playground ready. Start the SDK before requesting ads.");
-if (Capacitor$1.isNativePlatform()) CapacitorUpdater.notifyAppReady().catch((error) => {
+if (Capacitor.isNativePlatform()) CapacitorUpdater.notifyAppReady().catch((error) => {
 	console.error("Capgo notifyAppReady failed", error);
 });
-registerPlugin$1("SplashScreen", { web: () => __vitePreload(() => import("./web-CNcTINk8.js").then((m) => new m.SplashScreenWeb()), []) });
+registerPlugin("SplashScreen", { web: () => __vitePreload(() => import("./web-mVCUFf4g.js").then((m) => new m.SplashScreenWeb()), []) });
 // src/js/feed.js
 var NATIVE_TEST_UNIT = "ca-app-pub-3940256099942544/2247696110";
 var BANNER_TEST_UNIT = "ca-app-pub-3940256099942544/6300978111";
@@ -2378,7 +1529,7 @@ var attachSlot = async (slot) => {
 	}
 };
 var attachFeedAds = async () => {
-	if (!Capacitor$1.isNativePlatform()) {
+	if (!Capacitor.isNativePlatform()) {
 		logFeed("Feed overlays require a native build. Placeholders are still visible on web.");
 		return;
 	}
@@ -2429,4 +1580,4 @@ document.getElementById("feedDestroyButton")?.addEventListener("click", () => {
 		logFeed("All feed ads destroyed");
 	}).catch((error) => logFeed("Destroy failed", error));
 });
-export { AppUpdateAvailability as n, WebPlugin$1 as r, WebPlugin as t };
+export { WebPlugin as t };
