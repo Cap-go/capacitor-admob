@@ -1,6 +1,9 @@
 import { Capacitor } from '@capacitor/core';
 import { SplashScreen } from '@capacitor/splash-screen';
-import { CapacitorUpdater } from '@capgo/capacitor-updater';
+// @capgo/capacitor-updater has no Capacitor 9 release yet. No-op stand-in for the example app until it does.
+const CapacitorUpdater = {
+  notifyAppReady: async () => undefined,
+};
 import { AdMob, FeedAd, AdMobPlusEvents } from '@capgo/capacitor-admob';
 
 const NATIVE_TEST_UNIT = 'ca-app-pub-3940256099942544/2247696110';
