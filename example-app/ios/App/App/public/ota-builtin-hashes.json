@@ -1,0 +1,32 @@
+{
+  "files": {
+    "assets/index-LtylxEFG.js": {
+      "sha256": "fcb5ed08f95143298373e41fc36168eb95e63069bd4ae08f3f815cc43dda7956",
+      "size": 84648
+    },
+    "assets/web-CNcTINk8.js": {
+      "sha256": "a9b892a013c8ca025b10616cf24721eb12b54f5fdce0d65d30d2aac4c0259927",
+      "size": 306
+    },
+    "assets/web-DA2y6DME.js": {
+      "sha256": "cc4b04448956989482e80b13bde157856b4258f3d16de54990d8af84cc3c64a3",
+      "size": 2169
+    },
+    "assets/web-_Nh9zvc8.js": {
+      "sha256": "88ffd718bcf0c3843c6a4ae15de1ec6a28417d70b57dfb2107af026fe980201c",
+      "size": 7003
+    },
+    "cordova.js": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0
+    },
+    "cordova_plugins.js": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0
+    },
+    "index.html": {
+      "sha256": "1a0b63bd5562ba75530bfc37179ee7b172cf5260a0805badc01805c0be2abcfd",
+      "size": 11818
+    }
+  }
+}
