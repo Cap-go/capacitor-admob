@@ -36,9 +36,6 @@ const ui = {
   log: document.getElementById('logOutput'),
 };
 
-let bannerAdTop = null;
-let bannerAdBottom = null;
-let bannerConfig = { unitId: '', position: 'bottom' };
 let interstitialAd = null;
 let interstitialConfig = { unitId: '' };
 let rewardedAd = null;
@@ -199,18 +196,34 @@ const setBannerInset = (position, visible) => {
   document.body.classList.toggle(`banner-${position}`, visible);
 };
 
-const ensureBannerInstance = (unitId, position) => {
-  if (position === 'top') {
-    if (!bannerAdTop || bannerConfig.unitId !== unitId) {
-      bannerAdTop = new BannerAd({ adUnitId: unitId, position: 'top' });
-    }
-    return bannerAdTop;
-  } else {
-    if (!bannerAdBottom || bannerConfig.unitId !== unitId) {
-      bannerAdBottom = new BannerAd({ adUnitId: unitId, position: 'bottom' });
-    }
-    return bannerAdBottom;
+// One BannerAd per edge. Creating a new instance for every click (the previous behaviour) left
+// earlier banners on screen with no way to hide them from the example UI.
+const banners = { top: null, bottom: null };
+const bannerUnitIds = { top: '', bottom: '' };
+const shownBanners = { top: null, bottom: null };
+
+const ensureBannerInstance = async (unitId, position) => {
+  if (banners[position] && bannerUnitIds[position] === unitId) {
+    return banners[position];
   }
+  if (banners[position]) {
+    // The unit ID changed: hide the previous banner at this edge before replacing it.
+    await hideShownBanner(position);
+  }
+  banners[position] = new BannerAd({ adUnitId: unitId, position });
+  bannerUnitIds[position] = unitId;
+  return banners[position];
+};
+
+const hideShownBanner = async (position) => {
+  const shown = shownBanners[position];
+  if (!shown) {
+    return false;
+  }
+  await shown.hide();
+  shownBanners[position] = null;
+  setBannerInset(position, false);
+  return true;
 };
 
 const loadBanner = async () => {
@@ -221,7 +234,7 @@ const loadBanner = async () => {
   }
   const position = ui.bannerPosition.value === 'top' ? 'top' : 'bottom';
   try {
-    const banner = ensureBannerInstance(unitId, position);
+    const banner = await ensureBannerInstance(unitId, position);
     await banner.load();
     log('Banner load requested.', { unitId, position });
   } catch (error) {
@@ -237,8 +250,9 @@ const showBanner = async () => {
   }
   const position = ui.bannerPosition.value === 'top' ? 'top' : 'bottom';
   try {
-    const banner = ensureBannerInstance(unitId, position);
+    const banner = await ensureBannerInstance(unitId, position);
     await banner.show();
+    shownBanners[position] = banner;
     setBannerInset(position, true);
     log('Banner show requested.', { unitId, position });
   } catch (error) {
@@ -246,50 +260,21 @@ const showBanner = async () => {
   }
 };
 
-const hideBanner = async () => {
-  const position = ui.bannerPosition.value === 'top' ? 'top' : 'bottom';
-  const bannerAd = position === 'top' ? bannerAdTop : bannerAdBottom;
-  
-  if (!bannerAd) {
-    log(`No ${position} banner ad initialised yet.`);
-    return;
-  }
+const hideBannerAt = async (position) => {
   try {
-    await bannerAd.hide();
-    setBannerInset(position, false);
-    log(`Banner hide requested for ${position} banner.`);
+    if (await hideShownBanner(position)) {
+      log(`Banner hide requested for ${position} banner.`);
+    } else {
+      log(`No ${position} banner is shown.`);
+    }
   } catch (error) {
     log(`Failed to hide ${position} banner.`, error);
   }
 };
 
-const hideBannerTop = async () => {
-  if (!bannerAdTop) {
-    log('No top banner ad initialised yet.');
-    return;
-  }
-  try {
-    await bannerAdTop.hide();
-    setBannerInset('top', false);
-    log('Top banner hide requested.');
-  } catch (error) {
-    log('Failed to hide top banner.', error);
-  }
-};
-
-const hideBannerBottom = async () => {
-  if (!bannerAdBottom) {
-    log('No bottom banner ad initialised yet.');
-    return;
-  }
-  try {
-    await bannerAdBottom.hide();
-    setBannerInset('bottom', false);
-    log('Bottom banner hide requested.');
-  } catch (error) {
-    log('Failed to hide bottom banner.', error);
-  }
-};
+const hideBanner = () => hideBannerAt(ui.bannerPosition.value === 'top' ? 'top' : 'bottom');
+const hideBannerTop = () => hideBannerAt('top');
+const hideBannerBottom = () => hideBannerAt('bottom');
 
 const ensureInterstitialInstance = (unitId) => {
   if (!interstitialAd || interstitialConfig.unitId !== unitId) {

@@ -28,6 +28,7 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx), GenericAd {
     private var requestContext: Context? = null
     private var requestedWidthDp = 0
     private var reloadPending = false
+    private var autoReloadInFlight = false
     private val layoutChangeListener = View.OnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
         if (right - left != oldRight - oldLeft) {
             scheduleResizeIfNeeded()
@@ -50,19 +51,28 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx), GenericAd {
     /**
      * Loads (or reloads) the banner with an anchored adaptive size matching the width that is available now.
      * [settleCall] is false for automatic reloads after a size change, whose JS call was already settled.
+     * Automatic reloads keep [loaded] true: the current creative stays on screen and `show()`/`hide()` keep
+     * working while the resized creative is requested, and a failed resize does not disable the banner.
      */
     private fun loadAd(requestContext: Context, settleCall: Boolean) {
         if (adView == null) {
             adView = AdView(activity)
         }
 
-        loaded = false
+        if (settleCall) {
+            loaded = false
+        } else {
+            autoReloadInFlight = true
+        }
         val adSize = resolveAdSize()
 
         adView!!.loadAd(
             requestContext.optBannerAdRequest(adUnitId, adSize, null),
             object : AdLoadCallback<BannerAd> {
                 override fun onAdLoaded(bannerAd: BannerAd) {
+                    if (!settleCall) {
+                        autoReloadInFlight = false
+                    }
                     loaded = true
                     bannerAd.adEventCallback = object : BannerAdEventCallback {
                         override fun onAdClicked() {
@@ -91,10 +101,16 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx), GenericAd {
                 }
 
                 override fun onAdFailedToLoad(loadAdError: com.google.android.libraries.ads.mobile.sdk.common.LoadAdError) {
-                    loaded = false
                     emit(Generated.Events.BANNER_LOAD_FAIL, loadAdError)
                     if (settleCall) {
+                        loaded = false
                         requestContext.reject(loadAdError)
+                    } else {
+                        // Keep the previously loaded creative usable. requestedWidthDp already holds the width of
+                        // this attempt, so the recheck below only retries if the width changed again meanwhile
+                        // (no retry loop), and any later width change starts a new attempt.
+                        autoReloadInFlight = false
+                        scheduleResizeIfNeeded()
                     }
                 }
             }
@@ -201,7 +217,7 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx), GenericAd {
 
     private fun scheduleResizeIfNeeded() {
         val view = adView ?: return
-        if (reloadPending || !loaded || view.visibility != View.VISIBLE) {
+        if (reloadPending || autoReloadInFlight || !loaded || view.visibility != View.VISIBLE) {
             return
         }
         reloadPending = true
