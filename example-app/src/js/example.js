@@ -190,6 +190,15 @@ const applyRequestConfig = async () => {
   }
 };
 
+// On iOS the native banner is overlaid on the WebView (Android shrinks the WebView instead),
+// so reserve room for it to keep the first/last controls tappable on every screen size.
+const setBannerInset = (position, visible) => {
+  if (window.Capacitor?.getPlatform?.() !== 'ios') {
+    return;
+  }
+  document.body.classList.toggle(`banner-${position}`, visible);
+};
+
 const ensureBannerInstance = (unitId, position) => {
   if (position === 'top') {
     if (!bannerAdTop || bannerConfig.unitId !== unitId) {
@@ -230,6 +239,7 @@ const showBanner = async () => {
   try {
     const banner = ensureBannerInstance(unitId, position);
     await banner.show();
+    setBannerInset(position, true);
     log('Banner show requested.', { unitId, position });
   } catch (error) {
     log('Failed to show banner.', error);
@@ -246,6 +256,7 @@ const hideBanner = async () => {
   }
   try {
     await bannerAd.hide();
+    setBannerInset(position, false);
     log(`Banner hide requested for ${position} banner.`);
   } catch (error) {
     log(`Failed to hide ${position} banner.`, error);
@@ -259,6 +270,7 @@ const hideBannerTop = async () => {
   }
   try {
     await bannerAdTop.hide();
+    setBannerInset('top', false);
     log('Top banner hide requested.');
   } catch (error) {
     log('Failed to hide top banner.', error);
@@ -272,6 +284,7 @@ const hideBannerBottom = async () => {
   }
   try {
     await bannerAdBottom.hide();
+    setBannerInset('bottom', false);
     log('Bottom banner hide requested.');
   } catch (error) {
     log('Failed to hide bottom banner.', error);
