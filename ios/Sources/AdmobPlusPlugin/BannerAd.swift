@@ -67,10 +67,13 @@ class BannerAd: NSObject, Ad {
             // Add container to the view hierarchy
             viewController.view.addSubview(container)
 
-            // Setup constraints
+            // Pin to the safe area on every edge so the banner stays clear of the notch,
+            // the Dynamic Island, the foldable cover-screen camera cluster and the home
+            // indicator, and re-centers itself on fold/unfold and rotation.
+            let safeArea = viewController.view.safeAreaLayoutGuide
             NSLayoutConstraint.activate([
-                container.leadingAnchor.constraint(equalTo: viewController.view.leadingAnchor),
-                container.trailingAnchor.constraint(equalTo: viewController.view.trailingAnchor),
+                container.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor),
+                container.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor),
                 container.heightAnchor.constraint(equalToConstant: 50),
 
                 banner.centerXAnchor.constraint(equalTo: container.centerXAnchor),
@@ -79,11 +82,11 @@ class BannerAd: NSObject, Ad {
 
             if self.position == "top" {
                 NSLayoutConstraint.activate([
-                    container.topAnchor.constraint(equalTo: viewController.view.safeAreaLayoutGuide.topAnchor)
+                    container.topAnchor.constraint(equalTo: safeArea.topAnchor)
                 ])
             } else {
                 NSLayoutConstraint.activate([
-                    container.bottomAnchor.constraint(equalTo: viewController.view.safeAreaLayoutGuide.bottomAnchor)
+                    container.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor)
                 ])
             }
 
