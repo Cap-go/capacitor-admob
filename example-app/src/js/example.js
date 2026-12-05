@@ -201,6 +201,9 @@ const setBannerInset = (position, visible) => {
 const banners = { top: null, bottom: null };
 const bannerUnitIds = { top: '', bottom: '' };
 const shownBanners = { top: null, bottom: null };
+// Show calls still waiting for the first banner load. A Hide while one is pending cancels it, so the
+// banner does not appear once loading finishes.
+const pendingShows = { top: null, bottom: null };
 
 const ensureBannerInstance = async (unitId, position) => {
   if (banners[position] && bannerUnitIds[position] === unitId) {
@@ -216,9 +219,17 @@ const ensureBannerInstance = async (unitId, position) => {
 };
 
 const hideShownBanner = async (position) => {
+  const pending = pendingShows[position];
+  if (pending) {
+    pending.cancelled = true;
+    pendingShows[position] = null;
+  }
   const shown = shownBanners[position];
   if (!shown) {
-    return false;
+    if (pending) {
+      await pending.banner.hide();
+    }
+    return Boolean(pending);
   }
   await shown.hide();
   shownBanners[position] = null;
@@ -251,7 +262,21 @@ const showBanner = async () => {
   const position = ui.bannerPosition.value === 'top' ? 'top' : 'bottom';
   try {
     const banner = await ensureBannerInstance(unitId, position);
-    await banner.show();
+    const request = { banner, cancelled: false };
+    pendingShows[position] = request;
+    try {
+      await banner.show();
+    } finally {
+      if (pendingShows[position] === request) {
+        pendingShows[position] = null;
+      }
+    }
+    if (request.cancelled) {
+      // Hide was pressed while this show was still loading: keep the banner hidden.
+      await banner.hide();
+      log('Banner show cancelled by Hide.', { unitId, position });
+      return;
+    }
     shownBanners[position] = banner;
     setBannerInset(position, true);
     log('Banner show requested.', { unitId, position });
