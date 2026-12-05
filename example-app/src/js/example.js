@@ -201,9 +201,12 @@ const setBannerInset = (position, visible) => {
 const banners = { top: null, bottom: null };
 const bannerUnitIds = { top: '', bottom: '' };
 const shownBanners = { top: null, bottom: null };
-// Show calls still waiting for the first banner load. A Hide while one is pending cancels it, so the
-// banner does not appear once loading finishes.
-const pendingShows = { top: null, bottom: null };
+// Visibility requests per edge. Every Show/Hide click bumps the sequence; a Show that settles after a
+// newer click does nothing (and re-hides if the newest click was Hide), so overlapping Shows and a
+// Hide during loading can neither display the banner nor leave a stale inset.
+const visibilitySeq = { top: 0, bottom: 0 };
+const wantsVisible = { top: false, bottom: false };
+const pendingShows = { top: new Set(), bottom: new Set() };
 
 const ensureBannerInstance = async (unitId, position) => {
   if (banners[position] && bannerUnitIds[position] === unitId) {
@@ -219,17 +222,15 @@ const ensureBannerInstance = async (unitId, position) => {
 };
 
 const hideShownBanner = async (position) => {
-  const pending = pendingShows[position];
-  if (pending) {
-    pending.cancelled = true;
-    pendingShows[position] = null;
-  }
+  visibilitySeq[position] += 1;
+  wantsVisible[position] = false;
   const shown = shownBanners[position];
+  const pending = [...pendingShows[position]];
   if (!shown) {
-    if (pending) {
-      await pending.banner.hide();
+    for (const banner of new Set(pending.map((request) => request.banner))) {
+      await banner.hide();
     }
-    return Boolean(pending);
+    return pending.length > 0;
   }
   await shown.hide();
   shownBanners[position] = null;
@@ -262,19 +263,22 @@ const showBanner = async () => {
   const position = ui.bannerPosition.value === 'top' ? 'top' : 'bottom';
   try {
     const banner = await ensureBannerInstance(unitId, position);
-    const request = { banner, cancelled: false };
-    pendingShows[position] = request;
+    const seq = ++visibilitySeq[position];
+    wantsVisible[position] = true;
+    const request = { banner };
+    pendingShows[position].add(request);
     try {
       await banner.show();
     } finally {
-      if (pendingShows[position] === request) {
-        pendingShows[position] = null;
-      }
+      pendingShows[position].delete(request);
     }
-    if (request.cancelled) {
-      // Hide was pressed while this show was still loading: keep the banner hidden.
-      await banner.hide();
-      log('Banner show cancelled by Hide.', { unitId, position });
+    if (seq !== visibilitySeq[position]) {
+      if (!wantsVisible[position]) {
+        // Hide was pressed while this show was still settling: keep the banner hidden.
+        await banner.hide();
+        log('Banner show cancelled by Hide.', { unitId, position });
+      }
+      // Otherwise a newer Show owns the visible state and the inset.
       return;
     }
     shownBanners[position] = banner;
