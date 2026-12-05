@@ -273,12 +273,13 @@ const showBanner = async () => {
       pendingShows[position].delete(request);
     }
     if (seq !== visibilitySeq[position]) {
-      if (!wantsVisible[position]) {
-        // Hide was pressed while this show was still settling: keep the banner hidden.
+      if (!wantsVisible[position] || banners[position] !== banner) {
+        // Hide was pressed, or this banner was replaced (unit ID change), while this show was still
+        // settling: keep this banner hidden.
         await banner.hide();
-        log('Banner show cancelled by Hide.', { unitId, position });
+        log('Banner show cancelled.', { unitId, position });
       }
-      // Otherwise a newer Show owns the visible state and the inset.
+      // Otherwise a newer Show of the same banner owns the visible state and the inset.
       return;
     }
     shownBanners[position] = banner;
