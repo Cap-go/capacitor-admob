@@ -85,6 +85,9 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx), GenericAd {
                     if (settleCall) {
                         requestContext.resolve()
                     }
+                    // The width may have changed again while this request was in flight
+                    // (e.g. unfolded then folded back): converge to the final window size.
+                    scheduleResizeIfNeeded()
                 }
 
                 override fun onAdFailedToLoad(loadAdError: com.google.android.libraries.ads.mobile.sdk.common.LoadAdError) {
