@@ -75,7 +75,7 @@ APIs that were deprecated in v8 are removed in v9:
 
 ## Foldables, tablets and split screen
 
-On Android, adaptive banners reload at the new width when the device folds or unfolds. On iOS, banners keep their requested size and move with the safe area. On both, banners sit inside the safe area.
+On Android, adaptive banners reload at the new width when the device folds or unfolds. On iOS, banners keep their requested size and stay inside the safe area. On Android, banners sit at the top or bottom edge of the WebView's parent, so in an edge-to-edge app they can overlap the system bars or cutout unless the app's layout applies those insets.
 
 - **iPhone Duo**: tested on the iPhone Duo simulator (iOS 27.2) on the folded cover screen, the unfolded inner screen, and through a live fold and unfold.
 - **Android foldables (Galaxy Z Fold, Pixel Fold), tablets and multi-window**: the adaptive banner size is recomputed from the available width when the window changes size.
