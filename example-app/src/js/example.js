@@ -36,9 +36,6 @@ const ui = {
   log: document.getElementById('logOutput'),
 };
 
-let bannerAdTop = null;
-let bannerAdBottom = null;
-let bannerConfig = { unitId: '', position: 'bottom' };
 let interstitialAd = null;
 let interstitialConfig = { unitId: '' };
 let rewardedAd = null;
@@ -190,18 +187,55 @@ const applyRequestConfig = async () => {
   }
 };
 
-const ensureBannerInstance = (unitId, position) => {
-  if (position === 'top') {
-    if (!bannerAdTop || bannerConfig.unitId !== unitId) {
-      bannerAdTop = new BannerAd({ adUnitId: unitId, position: 'top' });
-    }
-    return bannerAdTop;
-  } else {
-    if (!bannerAdBottom || bannerConfig.unitId !== unitId) {
-      bannerAdBottom = new BannerAd({ adUnitId: unitId, position: 'bottom' });
-    }
-    return bannerAdBottom;
+// On iOS the native banner is overlaid on the WebView (Android shrinks the WebView instead),
+// so reserve room for it to keep the first/last controls tappable on every screen size.
+const setBannerInset = (position, visible) => {
+  if (window.Capacitor?.getPlatform?.() !== 'ios') {
+    return;
   }
+  document.body.classList.toggle(`banner-${position}`, visible);
+};
+
+// One BannerAd per edge. Creating a new instance for every click (the previous behaviour) left
+// earlier banners on screen with no way to hide them from the example UI.
+const banners = { top: null, bottom: null };
+const bannerUnitIds = { top: '', bottom: '' };
+const shownBanners = { top: null, bottom: null };
+// Visibility requests per edge. Every Show/Hide click bumps the sequence; a Show that settles after a
+// newer click does nothing (and re-hides if the newest click was Hide), so overlapping Shows and a
+// Hide during loading can neither display the banner nor leave a stale inset.
+const visibilitySeq = { top: 0, bottom: 0 };
+const wantsVisible = { top: false, bottom: false };
+const pendingShows = { top: new Set(), bottom: new Set() };
+
+const ensureBannerInstance = async (unitId, position) => {
+  if (banners[position] && bannerUnitIds[position] === unitId) {
+    return banners[position];
+  }
+  if (banners[position]) {
+    // The unit ID changed: hide the previous banner at this edge before replacing it.
+    await hideShownBanner(position);
+  }
+  banners[position] = new BannerAd({ adUnitId: unitId, position });
+  bannerUnitIds[position] = unitId;
+  return banners[position];
+};
+
+const hideShownBanner = async (position) => {
+  visibilitySeq[position] += 1;
+  wantsVisible[position] = false;
+  const shown = shownBanners[position];
+  const pending = [...pendingShows[position]];
+  if (!shown) {
+    for (const banner of new Set(pending.map((request) => request.banner))) {
+      await banner.hide();
+    }
+    return pending.length > 0;
+  }
+  await shown.hide();
+  shownBanners[position] = null;
+  setBannerInset(position, false);
+  return true;
 };
 
 const loadBanner = async () => {
@@ -212,7 +246,7 @@ const loadBanner = async () => {
   }
   const position = ui.bannerPosition.value === 'top' ? 'top' : 'bottom';
   try {
-    const banner = ensureBannerInstance(unitId, position);
+    const banner = await ensureBannerInstance(unitId, position);
     await banner.load();
     log('Banner load requested.', { unitId, position });
   } catch (error) {
@@ -228,55 +262,49 @@ const showBanner = async () => {
   }
   const position = ui.bannerPosition.value === 'top' ? 'top' : 'bottom';
   try {
-    const banner = ensureBannerInstance(unitId, position);
-    await banner.show();
+    const banner = await ensureBannerInstance(unitId, position);
+    const seq = ++visibilitySeq[position];
+    wantsVisible[position] = true;
+    const request = { banner };
+    pendingShows[position].add(request);
+    try {
+      await banner.show();
+    } finally {
+      pendingShows[position].delete(request);
+    }
+    if (seq !== visibilitySeq[position]) {
+      if (!wantsVisible[position] || banners[position] !== banner) {
+        // Hide was pressed, or this banner was replaced (unit ID change), while this show was still
+        // settling: keep this banner hidden.
+        await banner.hide();
+        log('Banner show cancelled.', { unitId, position });
+      }
+      // Otherwise a newer Show of the same banner owns the visible state and the inset.
+      return;
+    }
+    shownBanners[position] = banner;
+    setBannerInset(position, true);
     log('Banner show requested.', { unitId, position });
   } catch (error) {
     log('Failed to show banner.', error);
   }
 };
 
-const hideBanner = async () => {
-  const position = ui.bannerPosition.value === 'top' ? 'top' : 'bottom';
-  const bannerAd = position === 'top' ? bannerAdTop : bannerAdBottom;
-  
-  if (!bannerAd) {
-    log(`No ${position} banner ad initialised yet.`);
-    return;
-  }
+const hideBannerAt = async (position) => {
   try {
-    await bannerAd.hide();
-    log(`Banner hide requested for ${position} banner.`);
+    if (await hideShownBanner(position)) {
+      log(`Banner hide requested for ${position} banner.`);
+    } else {
+      log(`No ${position} banner is shown.`);
+    }
   } catch (error) {
     log(`Failed to hide ${position} banner.`, error);
   }
 };
 
-const hideBannerTop = async () => {
-  if (!bannerAdTop) {
-    log('No top banner ad initialised yet.');
-    return;
-  }
-  try {
-    await bannerAdTop.hide();
-    log('Top banner hide requested.');
-  } catch (error) {
-    log('Failed to hide top banner.', error);
-  }
-};
-
-const hideBannerBottom = async () => {
-  if (!bannerAdBottom) {
-    log('No bottom banner ad initialised yet.');
-    return;
-  }
-  try {
-    await bannerAdBottom.hide();
-    log('Bottom banner hide requested.');
-  } catch (error) {
-    log('Failed to hide bottom banner.', error);
-  }
-};
+const hideBanner = () => hideBannerAt(ui.bannerPosition.value === 'top' ? 'top' : 'bottom');
+const hideBannerTop = () => hideBannerAt('top');
+const hideBannerBottom = () => hideBannerAt('bottom');
 
 const ensureInterstitialInstance = (unitId) => {
   if (!interstitialAd || interstitialConfig.unitId !== unitId) {

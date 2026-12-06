@@ -25,6 +25,15 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx), GenericAd {
     private val gravity: Int
     private var adView: AdView? = null
     private var loaded = false
+    private var requestContext: Context? = null
+    private var requestedWidthDp = 0
+    private var reloadPending = false
+    private var autoReloadInFlight = false
+    private val layoutChangeListener = View.OnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+        if (right - left != oldRight - oldLeft) {
+            scheduleResizeIfNeeded()
+        }
+    }
 
     init {
         gravity = if ("top" == ctx.optPosition()) Gravity.TOP else Gravity.BOTTOM
@@ -35,18 +44,35 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx), GenericAd {
 
     override fun load(ctx: Context?) {
         val requestContext = ctx ?: return
+        this.requestContext = requestContext
+        loadAd(requestContext, settleCall = true)
+    }
 
+    /**
+     * Loads (or reloads) the banner with an anchored adaptive size matching the width that is available now.
+     * [settleCall] is false for automatic reloads after a size change, whose JS call was already settled.
+     * Automatic reloads keep [loaded] true: the current creative stays on screen and `show()`/`hide()` keep
+     * working while the resized creative is requested, and a failed resize does not disable the banner.
+     */
+    private fun loadAd(requestContext: Context, settleCall: Boolean) {
         if (adView == null) {
             adView = AdView(activity)
         }
 
-        loaded = false
+        if (settleCall) {
+            loaded = false
+        } else {
+            autoReloadInFlight = true
+        }
         val adSize = resolveAdSize()
 
         adView!!.loadAd(
             requestContext.optBannerAdRequest(adUnitId, adSize, null),
             object : AdLoadCallback<BannerAd> {
                 override fun onAdLoaded(bannerAd: BannerAd) {
+                    if (!settleCall) {
+                        autoReloadInFlight = false
+                    }
                     loaded = true
                     bannerAd.adEventCallback = object : BannerAdEventCallback {
                         override fun onAdClicked() {
@@ -66,13 +92,26 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx), GenericAd {
                         }
                     }
                     emit(Generated.Events.BANNER_LOAD)
-                    requestContext.resolve()
+                    if (settleCall) {
+                        requestContext.resolve()
+                    }
+                    // The width may have changed again while this request was in flight
+                    // (e.g. unfolded then folded back): converge to the final window size.
+                    scheduleResizeIfNeeded()
                 }
 
                 override fun onAdFailedToLoad(loadAdError: com.google.android.libraries.ads.mobile.sdk.common.LoadAdError) {
-                    loaded = false
                     emit(Generated.Events.BANNER_LOAD_FAIL, loadAdError)
-                    requestContext.reject(loadAdError)
+                    if (settleCall) {
+                        loaded = false
+                        requestContext.reject(loadAdError)
+                    } else {
+                        // Keep the previously loaded creative usable. requestedWidthDp already holds the width of
+                        // this attempt, so the recheck below only retries if the width changed again meanwhile
+                        // (no retry loop), and any later width change starts a new attempt.
+                        autoReloadInFlight = false
+                        scheduleResizeIfNeeded()
+                    }
                 }
             }
         )
@@ -85,6 +124,8 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx), GenericAd {
             addBannerView(ExecuteContext.Companion.plugin, adView)
         } else if (adView!!.visibility == View.GONE) {
             adView!!.visibility = View.VISIBLE
+            // The screen may have been folded/unfolded while the banner was hidden.
+            scheduleResizeIfNeeded()
         } else {
             val wvParentView = getParentView(webView)
             if (parentView !== wvParentView) {
@@ -104,6 +145,8 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx), GenericAd {
     }
 
     override fun destroy() {
+        parentView?.removeOnLayoutChangeListener(layoutChangeListener)
+        requestContext = null
         if (adView != null) {
             loaded = false
             adView!!.destroy()
@@ -146,15 +189,49 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx), GenericAd {
         } else {
             parentView!!.addView(adView)
         }
+        // Re-request an adaptive size when the available width changes without an Activity restart
+        // (fold/unfold, rotation or multi-window resize with android:configChanges handled by the app).
+        parentView!!.removeOnLayoutChangeListener(layoutChangeListener)
+        parentView!!.addOnLayoutChangeListener(layoutChangeListener)
         parentView!!.bringToFront()
         parentView!!.requestLayout()
         parentView!!.requestFocus()
     }
 
     private fun resolveAdSize(): AdSize {
-        val displayMetrics: DisplayMetrics = activity.resources.displayMetrics
-        val adWidth = (displayMetrics.widthPixels / displayMetrics.density).toInt().coerceAtLeast(1)
+        val adWidth = availableWidthDp()
+        requestedWidthDp = adWidth
         return AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(activity, adWidth)
+    }
+
+    /**
+     * Width the banner can span right now: the laid out banner container when available, otherwise the
+     * current window width. Read on every request so a folded/unfolded device never reuses a stale width.
+     */
+    private fun availableWidthDp(): Int {
+        val displayMetrics: DisplayMetrics = activity.resources.displayMetrics
+        val containerWidthPx = parentView?.takeIf { getParentView(it) != null }?.width ?: 0
+        val widthPx = if (containerWidthPx > 0) containerWidthPx else displayMetrics.widthPixels
+        return BannerSizing.widthDp(widthPx, displayMetrics.density).coerceAtLeast(1)
+    }
+
+    private fun scheduleResizeIfNeeded() {
+        val view = adView ?: return
+        if (reloadPending || autoReloadInFlight || !loaded || view.visibility != View.VISIBLE) {
+            return
+        }
+        reloadPending = true
+        view.post {
+            reloadPending = false
+            val ctx = requestContext ?: return@post
+            val current = adView ?: return@post
+            if (current.visibility != View.VISIBLE) {
+                return@post
+            }
+            if (BannerSizing.needsResize(requestedWidthDp, availableWidthDp())) {
+                loadAd(ctx, settleCall = false)
+            }
+        }
     }
 
     companion object {
