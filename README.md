@@ -124,8 +124,6 @@ To let users manage privacy choices later, call `showPrivacyOptionsForm()` from 
 
 For local testing on a real device, pass `debugGeography` and `testDeviceIdentifiers` to `requestConsentInfo()`.
 
-## API
-
 <!-- capgo-related-plugins:start -->
 ## Related Capgo Plugins
 
@@ -135,6 +133,8 @@ For local testing on a real device, pass `debugGeography` and `testDeviceIdentif
 - [`@capgo/capacitor-app-tracking-transparency`](https://github.com/Cap-go/capacitor-app-tracking-transparency) ([docs](https://capgo.app/docs/plugins/app-tracking-transparency/)) — `capacitor-admob` bundles iOS ATT helpers (`trackingAuthorizationStatus`/`requestTrackingAuthorization`) alongside full AdMob ads; use `capacitor-app-tracking-transparency` for standalone ATT without AdMob.
 
 <!-- capgo-related-plugins:end -->
+
+## API
 
 <docgen-index>
 
