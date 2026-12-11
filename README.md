@@ -126,6 +126,16 @@ For local testing on a real device, pass `debugGeography` and `testDeviceIdentif
 
 ## API
 
+<!-- capgo-related-plugins:start -->
+## Related Capgo Plugins
+
+### Related & complementary Capgo plugins
+
+- [`@capgo/capacitor-permissions`](https://github.com/Cap-go/capacitor-permissions) ([docs](https://capgo.app/docs/plugins/permissions/)) — Includes `trackingAuthorizationStatus()` and `requestTrackingAuthorization()` alongside full AdMob banner/interstitial/rewarded ad APIs. Use `capacitor-app-tracking-transparency` if you need iOS ATT without bundling Google Mobile Ads / AdMob SDK.
+- [`@capgo/capacitor-app-tracking-transparency`](https://github.com/Cap-go/capacitor-app-tracking-transparency) ([docs](https://capgo.app/docs/plugins/app-tracking-transparency/)) — `capacitor-admob` bundles iOS ATT helpers (`trackingAuthorizationStatus`/`requestTrackingAuthorization`) alongside full AdMob ads; use `capacitor-app-tracking-transparency` for standalone ATT without AdMob.
+
+<!-- capgo-related-plugins:end -->
+
 <docgen-index>
 
 * [`start()`](#start)
