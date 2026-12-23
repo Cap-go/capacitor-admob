@@ -1,6 +1,8 @@
-# @capgo/capacitor-admob
+# Capacitor AdMob Plugin: Google Mobile Ads for iOS and Android
 
-Show Google AdMob ads in your Capacitor app on iOS and Android: banner, interstitial, rewarded and rewarded interstitial formats from one TypeScript API. Monetize your app with the official Google Mobile Ads SDKs underneath.
+<a id="capgocapacitor-admob"></a>
+
+Show Google AdMob ads in your Capacitor app on iOS and Android: banner, interstitial, rewarded and rewarded interstitial formats from one TypeScript API. Monetize your app with the official Google Mobile Ads SDKs underneath. Install it from npm as `@capgo/capacitor-admob` on iOS and Android with the official Google Mobile Ads SDKs; the web implementation is a no-op stub. It works in Ionic and plain Capacitor apps.
 
 <a href="https://capgo.app/?ref=plugin_admob"><img src="https://capgo.app/readme-banner.svg?repo=Cap-go/capacitor-admob" alt="Capgo - Build Capacitor apps with AI, ship updates instantly" /></a>
 
@@ -44,9 +46,13 @@ Android now uses the Google Mobile Ads Next Gen SDK, and iOS is aligned to Googl
 
 ## Documentation
 
-The most complete doc is available here: https://capgo.app/docs/plugins/admob/
+Read the full [Capacitor AdMob plugin documentation](https://capgo.app/docs/plugins/admob/) and [getting started guide](https://capgo.app/docs/plugins/admob/getting-started/) on the Capgo docs.
 
-## Compatibility
+<a id="compatibility"></a>
+
+## Capacitor version compatibility
+
+On Capacitor 8? See [Migrating from v8 to v9](#migrating-from-v8-to-v9).
 
 | Plugin version | Capacitor compatibility | Maintained |
 | -------------- | ----------------------- | ---------- |
@@ -58,21 +64,6 @@ The most complete doc is available here: https://capgo.app/docs/plugins/admob/
 
 > **Note:** The major version of this plugin follows the major version of Capacitor. Use the version that matches your Capacitor installation (e.g., plugin v9 for Capacitor 9). Only the latest major version is actively maintained.
 
-## Migrating from v8 to v9
-
-v9 of `@capgo/capacitor-admob` targets Capacitor 9. Update Capacitor and this plugin together, then sync the native projects:
-
-```bash
-npm install @capacitor/core@^9.0.0 @capacitor/cli@^9.0.0 @capacitor/ios@^9.0.0 @capacitor/android@^9.0.0 @capgo/capacitor-admob@^9.0.0
-npx cap sync
-```
-
-Capacitor 9 needs Node.js 24+, iOS 16+ (Xcode 27) and Android minSdk 26 / compileSdk 37. Follow the official [Capacitor 9 update guide](https://capacitorjs.com/docs/updating/9-0) for the app side changes.
-
-APIs that were deprecated in v8 are removed in v9:
-
-- `AdmobConsentDebugGeography.NOT_EEA`: use `AdmobConsentDebugGeography.OTHER`.
-
 ## Foldables, tablets and split screen
 
 On Android, adaptive banners reload at the new width when the device folds or unfolds. On iOS, banners keep their requested size and stay inside the safe area. On Android, banners sit at the top or bottom edge of the WebView's parent, so in an edge-to-edge app they can overlap the system bars or cutout unless the app's layout applies those insets.
@@ -80,7 +71,9 @@ On Android, adaptive banners reload at the new width when the device folds or un
 - **iPhone Duo**: tested on the iPhone Duo simulator (iOS 27.2) on the folded cover screen, the unfolded inner screen, and through a live fold and unfold.
 - **Android foldables (Galaxy Z Fold, Pixel Fold), tablets and multi-window**: the adaptive banner size is recomputed from the available width when the window changes size.
 
-## Install
+<a id="install"></a>
+
+## Install the Capacitor AdMob plugin
 
 You can use our AI-Assisted Setup to install the plugin. Add the Capgo skills to your AI tool using the following command:
 
@@ -124,6 +117,21 @@ To let users manage privacy choices later, call `showPrivacyOptionsForm()` from 
 
 For local testing on a real device, pass `debugGeography` and `testDeviceIdentifiers` to `requestConsentInfo()`.
 
+## Migrating from v8 to v9
+
+v9 of `@capgo/capacitor-admob` targets Capacitor 9. Update Capacitor and this plugin together, then sync the native projects:
+
+```bash
+npm install @capacitor/core@^9.0.0 @capacitor/cli@^9.0.0 @capacitor/ios@^9.0.0 @capacitor/android@^9.0.0 @capgo/capacitor-admob@^9.0.0
+npx cap sync
+```
+
+Capacitor 9 needs Node.js 24+, iOS 16+ (Xcode 27) and Android minSdk 26 / compileSdk 37. Follow the official [Capacitor 9 update guide](https://capacitorjs.com/docs/updating/9-0) for the app side changes.
+
+APIs that were deprecated in v8 are removed in v9:
+
+- `AdmobConsentDebugGeography.NOT_EEA`: use `AdmobConsentDebugGeography.OTHER`.
+
 <!-- capgo-related-plugins:start -->
 ## Related Capgo Plugins
 
@@ -134,7 +142,9 @@ For local testing on a real device, pass `debugGeography` and `testDeviceIdentif
 
 <!-- capgo-related-plugins:end -->
 
-## API
+<a id="api"></a>
+
+## Capacitor AdMob plugin API
 
 <docgen-index>
 
