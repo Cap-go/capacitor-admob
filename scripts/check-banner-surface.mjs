@@ -64,7 +64,15 @@ await cleanup;
 assert.equal(active, false);
 assert.equal(listeners.size, 0);
 assert.equal(await banner.mount(), 'overlay');
+assert.equal(await banner.mount(), 'overlay');
+assert.equal(attempts, 3);
 assert.equal(active, true);
+await banner.unmount();
+assert.equal(listeners.size, 0);
+assert.equal(active, false);
+
+assert.equal(await banner.mount(), 'overlay');
+assert.equal(attempts, 4);
 await banner.unmount();
 assert.equal(listeners.size, 0);
 assert.equal(active, false);

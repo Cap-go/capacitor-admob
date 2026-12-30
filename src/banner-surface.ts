@@ -49,6 +49,7 @@ export class AdMobBannerSurface {
   public readonly surfaceId: string;
   private readonly controller: NativeViewController;
 
+  private resolvedPlacement?: NativeViewPlacement;
   private generation = 0;
   private lifecycle = Promise.resolve();
 
@@ -96,11 +97,15 @@ export class AdMobBannerSurface {
       if (generation !== this.generation) {
         throw new DOMException('Banner mount cancelled', 'AbortError');
       }
+      if (this.resolvedPlacement !== undefined) {
+        return this.resolvedPlacement;
+      }
       try {
         const placement = await this.controller.mount();
         if (generation !== this.generation) {
           throw new DOMException('Banner mount cancelled', 'AbortError');
         }
+        this.resolvedPlacement = placement;
         return placement;
       } catch (error) {
         await this.controller.unmount().catch(() => undefined);
@@ -128,6 +133,7 @@ export class AdMobBannerSurface {
    */
   public async unmount(): Promise<void> {
     this.generation++;
+    this.resolvedPlacement = undefined;
     await this.enqueue(() => this.controller.unmount());
   }
 }
