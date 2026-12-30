@@ -10,16 +10,38 @@ import CapgoCapacitorNativeSurface
 
 #if canImport(CapgoNativeSurfaceCore) || canImport(CapgoCapacitorNativeSurface)
 
+struct AdaptiveBannerLoads {
+    private var requestedWidth: CGFloat = 0
+    private var loading = false
+
+    mutating func begin(width: CGFloat) -> Bool {
+        guard !loading, width > 0, width != requestedWidth else { return false }
+        requestedWidth = width
+        loading = true
+        return true
+    }
+
+    mutating func finished() {
+        loading = false
+    }
+}
+
 private final class BannerContainer: UIView {
     var onWidthChange: ((CGFloat) -> Void)?
-    private var requestedWidth: CGFloat = 0
+    private var loads = AdaptiveBannerLoads()
 
     override func layoutSubviews() {
         super.layoutSubviews()
         let width = bounds.width.rounded(.down)
-        guard width > 0, width != requestedWidth else { return }
-        requestedWidth = width
-        onWidthChange?(width)
+        guard let onWidthChange, loads.begin(width: width) else { return }
+        onWidthChange(width)
+    }
+
+    func loadFinished() {
+        guard onWidthChange != nil else { return }
+        loads.finished()
+        // Recheck the latest bounds on the next layout, outside the SDK callback.
+        setNeedsLayout()
     }
 }
 
@@ -155,6 +177,7 @@ extension AdMobBannerViewProvider: BannerViewDelegate {
             "width": bannerView.adSize.size.width,
             "height": bannerView.adSize.size.height
         ])
+        (bannerView.superview as? BannerContainer)?.loadFinished()
     }
 
     func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {
@@ -167,6 +190,7 @@ extension AdMobBannerViewProvider: BannerViewDelegate {
             "message": nsError.localizedDescription,
             "error": nsError.localizedDescription
         ])
+        (bannerView.superview as? BannerContainer)?.loadFinished()
     }
 
     func bannerViewDidRecordImpression(_ bannerView: BannerView) {

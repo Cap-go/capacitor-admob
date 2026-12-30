@@ -126,6 +126,8 @@ npm install @capgo/capacitor-native-surface@^9
 npx cap sync
 ```
 
+SwiftPM links NativeSurface Core even in AdMob-only apps. Core 9.0.1 includes the `demo-camera` producer and AVFoundation. Banners never start the camera. To exclude this dependency, use the default CocoaPods Core subspec without NativeSurface.
+
 With CocoaPods, also select the optional subspec in your app target alongside the generated pods and run `pod install` from `ios/App`:
 
 ```ruby

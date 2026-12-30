@@ -20,6 +20,26 @@ import com.google.android.libraries.ads.mobile.sdk.common.AdLoadCallback
 import com.google.android.libraries.ads.mobile.sdk.common.LoadAdError
 import java.util.concurrent.ConcurrentHashMap
 
+// Confined to the UI thread. Only the latest layout matters when a load finishes.
+internal class AdaptiveBannerLoads(private val load: (Int) -> Unit) {
+    private var latestWidth = 0
+    private var requestedWidth = 0
+    private var loading = false
+
+    fun resize(width: Int) {
+        latestWidth = width
+        if (loading || width <= 0 || width == requestedWidth) return
+        requestedWidth = width
+        loading = true
+        load(width)
+    }
+
+    fun finished() {
+        loading = false
+        resize(latestWidth)
+    }
+}
+
 internal fun registerBannerSurface(plugin: AdMobPlusPlugin) {
     NativeSurfaceRegistry.registerViewProvider(AdMobBannerViewProvider(plugin))
 }
@@ -55,6 +75,15 @@ class AdMobBannerViewProvider(
         container.addView(adView, layoutParams)
         adViews[surfaceId] = adView
 
+        var adaptiveLoads: AdaptiveBannerLoads? = null
+
+        fun finishLoad() {
+            if (fixedSize != null) return
+            container.post {
+                if (adViews[surfaceId] === adView) adaptiveLoads?.finished()
+            }
+        }
+
         fun load(adSize: AdSize) {
             val request = buildBannerRequest(adUnitId, adSize, options)
             adView.loadAd(
@@ -85,6 +114,7 @@ class AdMobBannerViewProvider(
                             put("height", adSize.height)
                         }
                         plugin.emit(Generated.Events.BANNER_LOAD, payload)
+                        finishLoad()
                     }
 
                     override fun onAdFailedToLoad(loadAdError: LoadAdError) {
@@ -95,6 +125,7 @@ class AdMobBannerViewProvider(
                             put("message", loadAdError.message)
                         }
                         plugin.emit(Generated.Events.BANNER_LOAD_FAIL, payload)
+                        finishLoad()
                     }
                 },
             )
@@ -104,12 +135,12 @@ class AdMobBannerViewProvider(
             if (fixedSize != null) {
                 load(fixedSize)
             } else {
-                var requestedWidth = 0
+                adaptiveLoads = AdaptiveBannerLoads { width ->
+                    load(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, width))
+                }
                 container.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
-                    val width = BannerSizing.widthDp(right - left, context.resources.displayMetrics.density)
-                    if (width > 0 && width != requestedWidth && adViews[surfaceId] === adView) {
-                        requestedWidth = width
-                        load(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, width))
+                    if (adViews[surfaceId] === adView) {
+                        adaptiveLoads.resize(BannerSizing.widthDp(right - left, context.resources.displayMetrics.density))
                     }
                 }
             }

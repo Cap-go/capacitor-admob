@@ -12,6 +12,19 @@ class AdmobPlusPluginTests: XCTestCase {
     }
 
     #if canImport(CapgoNativeSurfaceCore)
+    func testAdaptiveLoadsWaitForCompletionBeforeUsingCurrentBounds() {
+        var loads = AdaptiveBannerLoads()
+        XCTAssertFalse(loads.begin(width: 0))
+        XCTAssertTrue(loads.begin(width: 320))
+        XCTAssertFalse(loads.begin(width: 400))
+        XCTAssertFalse(loads.begin(width: 480))
+        loads.finished()
+        XCTAssertTrue(loads.begin(width: 480))
+        XCTAssertFalse(loads.begin(width: 360))
+        loads.finished()
+        XCTAssertFalse(loads.begin(width: 480))
+    }
+
     func testAdMobBannerViewProviderResolvesAdUnitId() {
         XCTAssertEqual(
             AdMobBannerViewProvider.resolveAdUnitId(options: ["adId": "ca-app-pub-123/456"]),
