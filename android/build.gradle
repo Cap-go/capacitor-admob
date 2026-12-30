@@ -62,6 +62,7 @@ repositories {
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
     implementation project(':capacitor-android')
+    implementation project(':capgo-capacitor-native-surface')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation 'androidx.core:core:1.19.1'
     testImplementation "junit:junit:$junitVersion"

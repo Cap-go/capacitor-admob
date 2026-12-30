@@ -1,5 +1,6 @@
 package admob.plus.capacitor
 
+import admob.plus.capacitor.ads.AdMobBannerViewProvider
 import admob.plus.capacitor.ads.Banner
 import admob.plus.capacitor.feed.FeedAdManager
 import admob.plus.capacitor.ads.Interstitial
@@ -9,6 +10,7 @@ import admob.plus.core.GenericAd
 import admob.plus.core.Helper
 import android.app.Activity
 import android.content.pm.PackageManager
+import app.capgo.nativesurface.core.NativeSurfaceRegistry
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -36,6 +38,7 @@ class AdMobPlusPlugin : Plugin(), Helper.Adapter {
         consentHelper = ConsentHelper(this)
         feedAdManager = FeedAdManager(this)
         ExecuteContext.plugin = this
+        NativeSurfaceRegistry.registerViewProvider(AdMobBannerViewProvider(this))
     }
 
     @PluginMethod

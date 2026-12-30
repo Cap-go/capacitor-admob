@@ -117,6 +117,46 @@ To let users manage privacy choices later, call `showPrivacyOptionsForm()` from 
 
 For local testing on a real device, pass `debugGeography` and `testDeviceIdentifiers` to `requestConsentInfo()`.
 
+## In-feed banners with `@capgo/capacitor-native-surface` (OMID-compliant Mode B)
+
+Google AdMob OMID viewability policy forbids offscreen pixel capture of ads. `AdMobBannerSurface` mounts a **real native** Google Mobile Ads `BannerView` (iOS) / `AdView` (Android) onto a DOM placeholder using `@capgo/capacitor-native-surface` **Mode B** (`same-layer` by default), so banners scroll naturally inside feeds, respect CSS overflow clipping, and sit cleanly behind sticky headers or modals.
+
+```typescript
+import { AdMob, AdMobBannerSurface, AdMobPlusEvents } from '@capgo/capacitor-admob';
+
+const feedScroll = document.querySelector<HTMLElement>('.feed-scroll');
+const slotEl = document.querySelector<HTMLElement>('.ad-slot')!;
+
+const bannerSurface = new AdMobBannerSurface(slotEl, {
+  adId: 'ca-app-pub-3940256099942544/2435281174',
+  adSize: 'ADAPTIVE_BANNER',
+  npa: false,
+  isTesting: true,
+  scrollContainer: feedScroll,
+});
+
+// Listen to standard banner events filtered by surfaceId
+const listener = await AdMob.addListener(AdMobPlusEvents.BannerLoad, (event) => {
+  if (event.surfaceId === bannerSurface.surfaceId) {
+    console.log('In-feed banner loaded');
+  }
+});
+
+// Mounts a real native banner inside the scroll container (`same-layer` on iOS, clipped overlay on Android)
+await bannerSurface.mount();
+
+// Temporarily hide behind a modal without destroying the ad
+await bannerSurface.setVisible(false);
+await bannerSurface.setVisible(true);
+
+// Force geometry sync after manual DOM layout changes
+await bannerSurface.syncGeometry();
+
+// Clean up when the feed item unmounts
+await bannerSurface.unmount();
+await listener.remove();
+```
+
 ## Migrating from v8 to v9
 
 v9 of `@capgo/capacitor-admob` targets Capacitor 9. Update Capacitor and this plugin together, then sync the native projects:
@@ -632,9 +672,9 @@ Maps each {@link <a href="#admobpluseventname">AdMobPlusEventName</a>} to the pa
 
 #### AdMobPlusAdIdPayload
 
-Event payload always includes the native ad instance id (`adId`). iOS also emits legacy `id`.
+Event payload always includes the native ad instance id (`adId`). iOS also emits legacy `id`, and Mode B surface banners include `surfaceId`.
 
-<code>{ adId: number; id?: number; }</code>
+<code>{ adId: number; id?: number; surfaceId?: string; }</code>
 
 
 #### AdMobPlusAdFailurePayload

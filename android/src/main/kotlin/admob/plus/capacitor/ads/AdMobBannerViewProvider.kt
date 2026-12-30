@@ -1,0 +1,171 @@
+package admob.plus.capacitor.ads
+
+import admob.plus.capacitor.AdMobPlusPlugin
+import admob.plus.capacitor.Generated
+import android.content.Context
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import app.capgo.nativesurface.core.NativeViewProvider
+import com.getcapacitor.JSObject
+import com.google.android.libraries.ads.mobile.sdk.banner.AdSize
+import com.google.android.libraries.ads.mobile.sdk.banner.AdView
+import com.google.android.libraries.ads.mobile.sdk.banner.BannerAd
+import com.google.android.libraries.ads.mobile.sdk.banner.BannerAdEventCallback
+import com.google.android.libraries.ads.mobile.sdk.banner.BannerAdRequest
+import com.google.android.libraries.ads.mobile.sdk.common.AdLoadCallback
+import com.google.android.libraries.ads.mobile.sdk.common.LoadAdError
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Mode B (`NativeViewProvider`) host for real Google Mobile Ads Next Gen [AdView] banners.
+ *
+ * AdMob OMID viewability policy forbids offscreen pixel capture of ads, so this provider
+ * always hosts a real [AdView] inside a native container managed by `@capgo/capacitor-native-surface`.
+ */
+class AdMobBannerViewProvider(
+    private val plugin: AdMobPlusPlugin,
+) : NativeViewProvider {
+    override val viewType: String = VIEW_TYPE
+
+    private val adViews = ConcurrentHashMap<String, AdView>()
+
+    override fun createView(context: Context, surfaceId: String, options: Map<String, String>): View {
+        val container = FrameLayout(context).apply {
+            clipChildren = true
+            clipToPadding = true
+        }
+
+        val adUnitId = resolveAdUnitId(options)
+        val adSize = resolveAdSize(context, options)
+
+        val adView = AdView(context)
+        val layoutParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER,
+        )
+        container.addView(adView, layoutParams)
+        adViews[surfaceId] = adView
+
+        if (adUnitId.isNotBlank()) {
+            val request = buildBannerRequest(adUnitId, adSize, options)
+            adView.loadAd(
+                request,
+                object : AdLoadCallback<BannerAd> {
+                    override fun onAdLoaded(bannerAd: BannerAd) {
+                        bannerAd.adEventCallback = object : BannerAdEventCallback {
+                            override fun onAdClicked() {
+                                emitSurfaceEvent(Generated.Events.BANNER_CLICK, surfaceId)
+                            }
+
+                            override fun onAdDismissedFullScreenContent() {
+                                emitSurfaceEvent(Generated.Events.BANNER_CLOSE, surfaceId)
+                            }
+
+                            override fun onAdImpression() {
+                                emitSurfaceEvent(Generated.Events.BANNER_IMPRESSION, surfaceId)
+                            }
+
+                            override fun onAdShowedFullScreenContent() {
+                                emitSurfaceEvent(Generated.Events.BANNER_OPEN, surfaceId)
+                            }
+                        }
+                        val payload = JSObject().apply {
+                            put("adId", 0)
+                            put("surfaceId", surfaceId)
+                            put("width", adSize.width)
+                            put("height", adSize.height)
+                        }
+                        plugin.emit(Generated.Events.BANNER_LOAD, payload)
+                    }
+
+                    override fun onAdFailedToLoad(loadAdError: LoadAdError) {
+                        val payload = JSObject().apply {
+                            put("adId", 0)
+                            put("surfaceId", surfaceId)
+                            put("code", loadAdError.code.value)
+                            put("message", loadAdError.message)
+                        }
+                        plugin.emit(Generated.Events.BANNER_LOAD_FAIL, payload)
+                    }
+                },
+            )
+        }
+
+        return container
+    }
+
+    override fun destroyView(surfaceId: String, view: View) {
+        adViews.remove(surfaceId)?.destroy()
+        (view as? ViewGroup)?.removeAllViews()
+    }
+
+    private fun resolveAdSize(context: Context, options: Map<String, String>): AdSize {
+        val normalized = (options["adSize"] ?: "ADAPTIVE_BANNER").trim().uppercase()
+        return when (normalized) {
+            "BANNER" -> AdSize.BANNER
+            "LARGE_BANNER" -> AdSize.LARGE_BANNER
+            "MEDIUM_RECTANGLE" -> AdSize.MEDIUM_RECTANGLE
+            "FULL_BANNER" -> AdSize.FULL_BANNER
+            "LEADERBOARD" -> AdSize.LEADERBOARD
+            else -> {
+                val widthDp = resolveAdaptiveWidthDp(context, options)
+                AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp)
+            }
+        }
+    }
+
+    private fun resolveAdaptiveWidthDp(context: Context, options: Map<String, String>): Int {
+        val explicitWidth = options["width"]?.toDoubleOrNull()?.toInt()
+        if (explicitWidth != null && explicitWidth > 0) {
+            return explicitWidth
+        }
+        val displayMetrics = context.resources.displayMetrics
+        val webViewWidthPx = plugin.bridge?.webView?.width ?: 0
+        val widthPx = if (webViewWidthPx > 0) webViewWidthPx else displayMetrics.widthPixels
+        return BannerSizing.widthDp(widthPx, displayMetrics.density).coerceAtLeast(320)
+    }
+
+    private fun buildBannerRequest(
+        adUnitId: String,
+        adSize: AdSize,
+        options: Map<String, String>,
+    ): BannerAdRequest {
+        val builder = BannerAdRequest.Builder(adUnitId, adSize)
+        if (isTruthy(options["npa"])) {
+            val extras = Bundle().apply {
+                putString("npa", "1")
+            }
+            builder.setGoogleExtrasBundle(extras)
+        }
+        return builder.build()
+    }
+
+    private fun emitSurfaceEvent(event: String, surfaceId: String) {
+        val payload = JSObject().apply {
+            put("adId", 0)
+            put("surfaceId", surfaceId)
+        }
+        plugin.emit(event, payload)
+    }
+
+    companion object {
+        const val VIEW_TYPE = "admob-banner"
+        const val TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741"
+
+        internal fun resolveAdUnitId(options: Map<String, String>): String {
+            if (isTruthy(options["isTesting"])) {
+                return TEST_BANNER_AD_UNIT_ID
+            }
+            return options["adId"] ?: options["adUnitId"] ?: ""
+        }
+
+        internal fun isTruthy(value: String?): Boolean {
+            val normalized = value?.trim()?.lowercase() ?: return false
+            return normalized == "1" || normalized == "true"
+        }
+    }
+}

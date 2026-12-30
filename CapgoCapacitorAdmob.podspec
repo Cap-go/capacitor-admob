@@ -13,6 +13,7 @@ Pod::Spec.new do |s|
   s.source_files = 'ios/Sources/**/*.{swift,h,m,c,cc,mm,cpp}'
   s.ios.deployment_target = '16.0'
   s.dependency 'Capacitor'
+  s.dependency 'CapgoCapacitorNativeSurface'
   s.dependency 'Google-Mobile-Ads-SDK', '~> 13.1'
   s.dependency 'GoogleUserMessagingPlatform', '~> 3.1'
   s.swift_version = '5.1'
