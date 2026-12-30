@@ -119,7 +119,29 @@ For local testing on a real device, pass `debugGeography` and `testDeviceIdentif
 
 ## In-feed banners with `@capgo/capacitor-native-surface` (OMID-compliant Mode B)
 
-Google AdMob OMID viewability policy forbids offscreen pixel capture of ads. `AdMobBannerSurface` mounts a **real native** Google Mobile Ads `BannerView` (iOS) / `AdView` (Android) onto a DOM placeholder using `@capgo/capacitor-native-surface` **Mode B** (`same-layer` by default), so banners scroll naturally inside feeds, respect CSS overflow clipping, and sit cleanly behind sticky headers or modals.
+For in-feed banners, install NativeSurface directly in the app so Capacitor discovers and registers it. Existing AdMob-only apps can skip this step.
+
+```sh
+npm install @capgo/capacitor-native-surface@^9
+npx cap sync
+```
+
+With CocoaPods, also select the optional subspec in your app target alongside the generated pods and run `pod install` from `ios/App`:
+
+```ruby
+pod 'CapgoCapacitorAdmob/NativeSurface', :path => '../../node_modules/@capgo/capacitor-admob'
+```
+
+`AdMobBannerSurface` mounts a real native banner without capturing ad pixels. Android defaults to an overlay above the WebView. iOS requests same-layer placement but can fall back to an overlay. Use `setVisible(false)` whenever the banner would cover HTML such as sticky headers or modals.
+
+Give the slot a nonzero width and enough height for the selected banner before mounting. Adaptive banners reload when the available width changes.
+
+```css
+.ad-slot {
+  width: 100%;
+  min-height: 100px;
+}
+```
 
 ```typescript
 import { AdMob, AdMobBannerSurface, AdMobPlusEvents } from '@capgo/capacitor-admob';
@@ -672,7 +694,7 @@ Maps each {@link <a href="#admobpluseventname">AdMobPlusEventName</a>} to the pa
 
 #### AdMobPlusAdIdPayload
 
-Event payload always includes the native ad instance id (`adId`). iOS also emits legacy `id`, and Mode B surface banners include `surfaceId`.
+Regular ads use the native instance ID `adId` (legacy `id` on iOS). Mode B banners use `adId: 0` as a sentinel. Identify them by `surfaceId`.
 
 <code>{ adId: number; id?: number; surfaceId?: string; }</code>
 

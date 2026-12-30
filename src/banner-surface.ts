@@ -43,12 +43,24 @@ export interface AdMobBannerSurfaceOptions {
  * OMID-compliant in-feed AdMob banner host backed by `@capgo/capacitor-native-surface` Mode B.
  *
  * Mounts a real native Google Mobile Ads `BannerView` / `AdView` synchronized with a DOM
- * placeholder element (`same-layer` by default) so ads scroll natively inside feeds, respect
- * CSS clipping, and sit cleanly behind sticky headers and modals without offscreen pixel capture.
+ * placeholder without offscreen pixel capture. Hide overlays when they would cover HTML content.
  */
 export class AdMobBannerSurface {
   public readonly surfaceId: string;
   private readonly controller: NativeViewController;
+
+  private generation = 0;
+  private lifecycle = Promise.resolve();
+
+  // Serialize native calls so cleanup also removes observers installed by an in-flight mount.
+  private enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.lifecycle.then(operation);
+    this.lifecycle = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
 
   constructor(element: HTMLElement, options: AdMobBannerSurfaceOptions) {
     const providerOptions: Record<string, string> = {
@@ -63,11 +75,7 @@ export class AdMobBannerSurface {
       providerOptions.isTesting = options.isTesting ? 'true' : 'false';
     }
 
-    const rect = element.getBoundingClientRect();
-    if (rect.width > 0) {
-      providerOptions.width = String(Math.round(rect.width));
-    }
-
+    // Native providers measure the laid-out container on first layout and each resize.
     this.controller = new NativeViewController(element, {
       surfaceId: options.surfaceId,
       viewType: 'admob-banner',
@@ -82,8 +90,23 @@ export class AdMobBannerSurface {
    * Ensure AdMob is initialized and mount the real native banner view onto the DOM placeholder.
    */
   public async mount(): Promise<NativeViewPlacement> {
+    const generation = this.generation;
     await ensureAdMobStarted();
-    return this.controller.mount();
+    return this.enqueue(async () => {
+      if (generation !== this.generation) {
+        throw new DOMException('Banner mount cancelled', 'AbortError');
+      }
+      try {
+        const placement = await this.controller.mount();
+        if (generation !== this.generation) {
+          throw new DOMException('Banner mount cancelled', 'AbortError');
+        }
+        return placement;
+      } catch (error) {
+        await this.controller.unmount().catch(() => undefined);
+        throw error;
+      }
+    });
   }
 
   /**
@@ -104,6 +127,7 @@ export class AdMobBannerSurface {
    * Unmount and destroy the native banner view and detach DOM observers.
    */
   public async unmount(): Promise<void> {
-    await this.controller.unmount();
+    this.generation++;
+    await this.enqueue(() => this.controller.unmount());
   }
 }

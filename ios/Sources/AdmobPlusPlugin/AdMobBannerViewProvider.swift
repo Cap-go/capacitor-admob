@@ -10,6 +10,19 @@ import CapgoCapacitorNativeSurface
 
 #if canImport(CapgoNativeSurfaceCore) || canImport(CapgoCapacitorNativeSurface)
 
+private final class BannerContainer: UIView {
+    var onWidthChange: ((CGFloat) -> Void)?
+    private var requestedWidth: CGFloat = 0
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let width = bounds.width.rounded(.down)
+        guard width > 0, width != requestedWidth else { return }
+        requestedWidth = width
+        onWidthChange?(width)
+    }
+}
+
 /// Mode B (`NativeViewProvider`) host for real Google Mobile Ads `BannerView` instances.
 ///
 /// AdMob OMID viewability policy forbids offscreen pixel capture of ads, so this provider
@@ -32,14 +45,14 @@ final class AdMobBannerViewProvider: NSObject, NativeViewProvider {
 
     @MainActor
     func createView(surfaceId: String, options: [String: String]) -> UIView {
-        let container = UIView()
+        let container = BannerContainer()
         container.backgroundColor = .clear
         container.clipsToBounds = true
 
         let adUnitId = Self.resolveAdUnitId(options: options)
-        let adSize = resolveAdSize(options: options)
+        let fixedSize = fixedAdSize(options: options)
 
-        let banner = BannerView(adSize: adSize)
+        let banner = BannerView(adSize: fixedSize ?? AdSizeBanner)
         banner.adUnitID = adUnitId
         banner.rootViewController = plugin?.bridge?.viewController
         banner.delegate = self
@@ -55,7 +68,15 @@ final class AdMobBannerViewProvider: NSObject, NativeViewProvider {
         surfaceIdByBanner[ObjectIdentifier(banner)] = surfaceId
 
         if !adUnitId.isEmpty {
-            banner.load(Self.buildRequest(options: options))
+            if fixedSize != nil {
+                banner.load(Self.buildRequest(options: options))
+            } else {
+                container.onWidthChange = { [weak banner] width in
+                    guard let banner = banner else { return }
+                    banner.adSize = currentOrientationAnchoredAdaptiveBanner(width: width)
+                    banner.load(Self.buildRequest(options: options))
+                }
+            }
         }
 
         return container
@@ -63,6 +84,7 @@ final class AdMobBannerViewProvider: NSObject, NativeViewProvider {
 
     @MainActor
     func destroyView(surfaceId: String, view: UIView) {
+        (view as? BannerContainer)?.onWidthChange = nil
         if let banner = bannersBySurfaceId.removeValue(forKey: surfaceId) {
             surfaceIdByBanner.removeValue(forKey: ObjectIdentifier(banner))
             banner.delegate = nil
@@ -79,7 +101,7 @@ final class AdMobBannerViewProvider: NSObject, NativeViewProvider {
     }
 
     @MainActor
-    private func resolveAdSize(options: [String: String]) -> AdSize {
+    private func fixedAdSize(options: [String: String]) -> AdSize? {
         let normalized = (options["adSize"] ?? "ADAPTIVE_BANNER")
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .uppercased()
@@ -98,21 +120,8 @@ final class AdMobBannerViewProvider: NSObject, NativeViewProvider {
         case "FLUID":
             return AdSizeFluid
         default:
-            let width = resolveAdaptiveWidth(options: options)
-            return currentOrientationAnchoredAdaptiveBanner(width: width)
+            return nil
         }
-    }
-
-    @MainActor
-    private func resolveAdaptiveWidth(options: [String: String]) -> CGFloat {
-        if let rawWidth = options["width"], let parsed = Double(rawWidth), parsed > 0 {
-            return CGFloat(parsed)
-        }
-        if let webWidth = plugin?.bridge?.webView?.bounds.width, webWidth > 0 {
-            return webWidth
-        }
-        let screenWidth = UIScreen.main.bounds.width
-        return screenWidth > 0 ? screenWidth : 320
     }
 
     private static func buildRequest(options: [String: String]) -> Request {

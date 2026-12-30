@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import app.capgo.nativesurface.core.NativeSurfaceRegistry
 import app.capgo.nativesurface.core.NativeViewProvider
 import com.getcapacitor.JSObject
 import com.google.android.libraries.ads.mobile.sdk.banner.AdSize
@@ -18,6 +19,10 @@ import com.google.android.libraries.ads.mobile.sdk.banner.BannerAdRequest
 import com.google.android.libraries.ads.mobile.sdk.common.AdLoadCallback
 import com.google.android.libraries.ads.mobile.sdk.common.LoadAdError
 import java.util.concurrent.ConcurrentHashMap
+
+internal fun registerBannerSurface(plugin: AdMobPlusPlugin) {
+    NativeSurfaceRegistry.registerViewProvider(AdMobBannerViewProvider(plugin))
+}
 
 /**
  * Mode B (`NativeViewProvider`) host for real Google Mobile Ads Next Gen [AdView] banners.
@@ -39,7 +44,7 @@ class AdMobBannerViewProvider(
         }
 
         val adUnitId = resolveAdUnitId(options)
-        val adSize = resolveAdSize(context, options)
+        val fixedSize = fixedAdSize(options)
 
         val adView = AdView(context)
         val layoutParams = FrameLayout.LayoutParams(
@@ -50,7 +55,7 @@ class AdMobBannerViewProvider(
         container.addView(adView, layoutParams)
         adViews[surfaceId] = adView
 
-        if (adUnitId.isNotBlank()) {
+        fun load(adSize: AdSize) {
             val request = buildBannerRequest(adUnitId, adSize, options)
             adView.loadAd(
                 request,
@@ -95,6 +100,20 @@ class AdMobBannerViewProvider(
             )
         }
 
+        if (adUnitId.isNotBlank()) {
+            if (fixedSize != null) {
+                load(fixedSize)
+            } else {
+                var requestedWidth = 0
+                container.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+                    val width = BannerSizing.widthDp(right - left, context.resources.displayMetrics.density)
+                    if (width > 0 && width != requestedWidth && adViews[surfaceId] === adView) {
+                        requestedWidth = width
+                        load(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, width))
+                    }
+                }
+            }
+        }
         return container
     }
 
@@ -103,7 +122,7 @@ class AdMobBannerViewProvider(
         (view as? ViewGroup)?.removeAllViews()
     }
 
-    private fun resolveAdSize(context: Context, options: Map<String, String>): AdSize {
+    private fun fixedAdSize(options: Map<String, String>): AdSize? {
         val normalized = (options["adSize"] ?: "ADAPTIVE_BANNER").trim().uppercase()
         return when (normalized) {
             "BANNER" -> AdSize.BANNER
@@ -111,22 +130,8 @@ class AdMobBannerViewProvider(
             "MEDIUM_RECTANGLE" -> AdSize.MEDIUM_RECTANGLE
             "FULL_BANNER" -> AdSize.FULL_BANNER
             "LEADERBOARD" -> AdSize.LEADERBOARD
-            else -> {
-                val widthDp = resolveAdaptiveWidthDp(context, options)
-                AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp)
-            }
+            else -> null
         }
-    }
-
-    private fun resolveAdaptiveWidthDp(context: Context, options: Map<String, String>): Int {
-        val explicitWidth = options["width"]?.toDoubleOrNull()?.toInt()
-        if (explicitWidth != null && explicitWidth > 0) {
-            return explicitWidth
-        }
-        val displayMetrics = context.resources.displayMetrics
-        val webViewWidthPx = plugin.bridge?.webView?.width ?: 0
-        val widthPx = if (webViewWidthPx > 0) webViewWidthPx else displayMetrics.widthPixels
-        return BannerSizing.widthDp(widthPx, displayMetrics.density).coerceAtLeast(320)
     }
 
     private fun buildBannerRequest(
