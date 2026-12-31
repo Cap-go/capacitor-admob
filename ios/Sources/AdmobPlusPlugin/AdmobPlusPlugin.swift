@@ -11,7 +11,7 @@ import CapgoCapacitorNativeSurface
 
 @objc(AdmobPlusPlugin)
 public class AdmobPlusPlugin: CAPPlugin, CAPBridgedPlugin {
-    private let pluginVersion: String = "9.0.5"
+    private let pluginVersion: String = "9.1.0"
     public let identifier = "AdmobPlusPlugin"
     public let jsName = "AdMobPlus"
     public let pluginMethods: [CAPPluginMethod] = [
