@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import app.capgo.nativesurface.core.NativeSurfaceRegistry
 import app.capgo.nativesurface.core.NativeViewProvider
+import app.capgo.nativesurface.plugin.CapacitorNativeSurfacePlugin
 import com.getcapacitor.JSObject
 import com.google.android.libraries.ads.mobile.sdk.banner.AdSize
 import com.google.android.libraries.ads.mobile.sdk.banner.AdView
@@ -41,6 +42,8 @@ internal class AdaptiveBannerLoads(private val load: (Int) -> Unit) {
 }
 
 internal fun registerBannerSurface(plugin: AdMobPlusPlugin) {
+    // Apps turn this on with plugins.AdMobPlus.nativeSurface; they never register NativeSurface themselves.
+    CapacitorNativeSurfacePlugin.ensureRegistered(plugin.bridge)
     NativeSurfaceRegistry.registerViewProvider(AdMobBannerViewProvider(plugin))
 }
 
