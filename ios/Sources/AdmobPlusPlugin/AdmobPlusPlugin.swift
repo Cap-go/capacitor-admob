@@ -3,6 +3,12 @@ import Foundation
 import GoogleMobileAds
 import AppTrackingTransparency
 
+#if canImport(CapgoNativeSurfaceCore)
+import CapgoNativeSurfaceCore
+#elseif canImport(CapgoCapacitorNativeSurface)
+import CapgoCapacitorNativeSurface
+#endif
+
 @objc(AdmobPlusPlugin)
 public class AdmobPlusPlugin: CAPPlugin, CAPBridgedPlugin {
     private let pluginVersion: String = "9.0.5"
@@ -33,11 +39,23 @@ public class AdmobPlusPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private var nextAdId = 1
     private let adManager = AdManager.shared
+    #if canImport(CapgoNativeSurfaceCore) || canImport(CapgoCapacitorNativeSurface)
+    private var bannerViewProvider: AdMobBannerViewProvider?
+    #endif
     private lazy var consentExecutor: ConsentExecutor = {
         let executor = ConsentExecutor()
         executor.plugin = self
         return executor
     }()
+
+    override public func load() {
+        super.load()
+        #if canImport(CapgoNativeSurfaceCore) || canImport(CapgoCapacitorNativeSurface)
+        let provider = AdMobBannerViewProvider(plugin: self)
+        self.bannerViewProvider = provider
+        NativeSurfaceRegistry.shared.registerViewProvider(provider)
+        #endif
+    }
 
     @objc func start(_ call: CAPPluginCall) {
         DispatchQueue.main.async {

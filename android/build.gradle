@@ -22,7 +22,14 @@ buildscript {
 
 apply plugin: 'com.android.library'
 
+def hasNativeSurface = findProject(':capgo-capacitor-native-surface') != null
+
 android {
+    sourceSets.main.kotlin.srcDir(hasNativeSurface ? 'src/main/surface' : 'src/main/standalone')
+    if (hasNativeSurface) {
+        sourceSets.test.kotlin.srcDir 'src/nativeSurfaceTest/kotlin'
+    }
+
     namespace = "admob.plus.capacitor"
     compileSdk = rootProject.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 37
     defaultConfig {
@@ -62,6 +69,9 @@ repositories {
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
     implementation project(':capacitor-android')
+    if (hasNativeSurface) {
+        implementation project(':capgo-capacitor-native-surface')
+    }
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation 'androidx.core:core:1.19.1'
     testImplementation "junit:junit:$junitVersion"

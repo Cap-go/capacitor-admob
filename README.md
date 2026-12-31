@@ -117,6 +117,70 @@ To let users manage privacy choices later, call `showPrivacyOptionsForm()` from 
 
 For local testing on a real device, pass `debugGeography` and `testDeviceIdentifiers` to `requestConsentInfo()`.
 
+## In-feed banners with `@capgo/capacitor-native-surface` (OMID-compliant Mode B)
+
+For in-feed banners, install NativeSurface directly in the app so Capacitor discovers and registers it. Existing AdMob-only apps can skip this step.
+
+```sh
+npm install @capgo/capacitor-native-surface@^9
+npx cap sync
+```
+
+SwiftPM links NativeSurface Core even in AdMob-only apps. Core 9.0.1 includes the `demo-camera` producer and AVFoundation. Banners never start the camera. To exclude this dependency, use the default CocoaPods Core subspec without NativeSurface.
+
+With CocoaPods, also select the optional subspec in your app target alongside the generated pods and run `pod install` from `ios/App`:
+
+```ruby
+pod 'CapgoCapacitorAdmob/NativeSurface', :path => '../../node_modules/@capgo/capacitor-admob'
+```
+
+`AdMobBannerSurface` mounts a real native banner without capturing ad pixels. Android defaults to an overlay above the WebView. iOS requests same-layer placement but can fall back to an overlay. Use `setVisible(false)` whenever the banner would cover HTML such as sticky headers or modals.
+
+Give the slot a nonzero width and enough height for the selected banner before mounting. Adaptive banners reload when the available width changes.
+
+```css
+.ad-slot {
+  width: 100%;
+  min-height: 100px;
+}
+```
+
+```typescript
+import { AdMob, AdMobBannerSurface, AdMobPlusEvents } from '@capgo/capacitor-admob';
+
+const feedScroll = document.querySelector<HTMLElement>('.feed-scroll');
+const slotEl = document.querySelector<HTMLElement>('.ad-slot')!;
+
+const bannerSurface = new AdMobBannerSurface(slotEl, {
+  adId: 'ca-app-pub-3940256099942544/2435281174',
+  adSize: 'ADAPTIVE_BANNER',
+  npa: false,
+  isTesting: true,
+  scrollContainer: feedScroll,
+});
+
+// Listen to standard banner events filtered by surfaceId
+const listener = await AdMob.addListener(AdMobPlusEvents.BannerLoad, (event) => {
+  if (event.surfaceId === bannerSurface.surfaceId) {
+    console.log('In-feed banner loaded');
+  }
+});
+
+// Mounts a real native banner inside the scroll container (`same-layer` on iOS, clipped overlay on Android)
+await bannerSurface.mount();
+
+// Temporarily hide behind a modal without destroying the ad
+await bannerSurface.setVisible(false);
+await bannerSurface.setVisible(true);
+
+// Force geometry sync after manual DOM layout changes
+await bannerSurface.syncGeometry();
+
+// Clean up when the feed item unmounts
+await bannerSurface.unmount();
+await listener.remove();
+```
+
 ## Migrating from v8 to v9
 
 v9 of `@capgo/capacitor-admob` targets Capacitor 9. Update Capacitor and this plugin together, then sync the native projects:
@@ -632,9 +696,9 @@ Maps each {@link <a href="#admobpluseventname">AdMobPlusEventName</a>} to the pa
 
 #### AdMobPlusAdIdPayload
 
-Event payload always includes the native ad instance id (`adId`). iOS also emits legacy `id`.
+Regular ads use the native instance ID `adId` (legacy `id` on iOS). Mode B banners use `adId: 0` as a sentinel. Identify them by `surfaceId`.
 
-<code>{ adId: number; id?: number; }</code>
+<code>{ adId: number; id?: number; surfaceId?: string; }</code>
 
 
 #### AdMobPlusAdFailurePayload

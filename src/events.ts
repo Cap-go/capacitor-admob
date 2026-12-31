@@ -50,10 +50,11 @@ export const AdMobPlusEvents = {
 
 export type AdMobPlusEventName = (typeof AdMobPlusEvents)[keyof typeof AdMobPlusEvents];
 
-/** Event payload always includes the native ad instance id (`adId`). iOS also emits legacy `id`. */
+/** Regular ads use the native instance ID `adId` (legacy `id` on iOS). Mode B banners use `adId: 0` as a sentinel. Identify them by `surfaceId`. */
 export type AdMobPlusAdIdPayload = {
   adId: number;
   id?: number;
+  surfaceId?: string;
 };
 
 /** In-feed ad events use `feedAdId` (same numeric id as `feedAdCreate`). */

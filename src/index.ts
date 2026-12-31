@@ -152,6 +152,7 @@ class RewardedInterstitialAd extends MobileAd<RewardedInterstitialAdOptions> {
   }
 }
 
+export * from './banner-surface';
 export * from './definitions';
 export * from './events';
 export * from './feed-ad';

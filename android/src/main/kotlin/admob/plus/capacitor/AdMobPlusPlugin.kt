@@ -1,5 +1,6 @@
 package admob.plus.capacitor
 
+import admob.plus.capacitor.ads.registerBannerSurface
 import admob.plus.capacitor.ads.Banner
 import admob.plus.capacitor.feed.FeedAdManager
 import admob.plus.capacitor.ads.Interstitial
@@ -36,6 +37,7 @@ class AdMobPlusPlugin : Plugin(), Helper.Adapter {
         consentHelper = ConsentHelper(this)
         feedAdManager = FeedAdManager(this)
         ExecuteContext.plugin = this
+        registerBannerSurface(this)
     }
 
     @PluginMethod
