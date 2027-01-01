@@ -119,7 +119,7 @@ For local testing on a real device, pass `debugGeography` and `testDeviceIdentif
 
 ## In-feed banners with Native Surface (OMID-compliant Mode B)
 
-Turn it on in your Capacitor config, then sync. With Swift Package Manager and Gradle there is nothing else to install or edit: the sync hook adds the native code. CocoaPods needs one extra step, below. AdMob-only apps leave it off and ship no extra code.
+Turn it on in your Capacitor config, then sync. Nothing else to install or edit: the sync hook adds the native code on iOS and Android. AdMob-only apps leave it off and ship no extra code.
 
 ```ts
 import type { CapacitorConfig } from '@capacitor/cli';
@@ -137,21 +137,10 @@ export default config;
 ```
 
 ```sh
-npx cap sync
+bunx cap sync
 ```
 
-- **CocoaPods**: the sync hook only configures Swift Package Manager and Gradle. Install Native Surface in the app, then select this plugin's `NativeSurface` subspec in your app target in `ios/App/Podfile`, next to the generated pods, and sync again:
-
-  ```sh
-  npm install @capgo/capacitor-native-surface@^9.1.0
-  ```
-
-  ```ruby
-  pod 'CapgoCapacitorAdmob/NativeSurface', :path => '../../node_modules/@capgo/capacitor-admob'
-  ```
-
-- **Swift Package Manager** with this option on needs `@capacitor/cli` 9.1.1 or later.
-- **Upgrading**: Native Surface is now off until you set `nativeSurface: true`. If your app installed `@capgo/capacitor-native-surface` directly, set the option, and remove that dependency or upgrade it to `^9.1.0` (older versions lack the API this plugin calls).
+Upgrading: Native Surface is now off until you set `nativeSurface: true`. If your app lists `@capgo/capacitor-native-surface` as its own dependency, remove it; this plugin brings it.
 
 `AdMobBannerSurface` mounts a real native banner without capturing ad pixels. Android defaults to an overlay above the WebView. iOS requests same-layer placement but can fall back to an overlay. Use `setVisible(false)` whenever the banner would cover HTML such as sticky headers or modals.
 

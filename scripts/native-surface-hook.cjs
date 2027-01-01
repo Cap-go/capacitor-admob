@@ -46,13 +46,7 @@ function checkRequirements() {
     ? installedVersion('@capgo/capacitor-native-surface', rootDir)
     : null;
   if (surface && !atLeast(surface, '9.1.0')) {
-    throw new Error(`The app installs @capgo/capacitor-native-surface ${surface}. Upgrade it to ^9.1.0 or remove it.`);
-  }
-  // The hook points Native Surface at CapApp-SPM/symlinks/capacitor-ios, which the CLI creates from 9.1.1.
-  const spm = fs.existsSync(path.resolve(rootDir, config.ios?.path || 'ios', 'App', 'CapApp-SPM'));
-  const cli = installedVersion('@capacitor/cli', rootDir);
-  if (process.env.CAPACITOR_PLATFORM_NAME === 'ios' && spm && cli && !atLeast(cli, '9.1.1')) {
-    throw new Error(`nativeSurface with Swift Package Manager needs @capacitor/cli 9.1.1 or later (found ${cli}).`);
+    throw new Error(`The app installs @capgo/capacitor-native-surface ${surface}. Remove it: this plugin brings the version it needs.`);
   }
 }
 

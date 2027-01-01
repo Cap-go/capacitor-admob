@@ -28,8 +28,8 @@ export enum MaxAdContentRating {
 export interface AdMobPlusConfig {
   /**
    * Compile in the in-feed banner host (`AdMobBannerSurface`, built on Native Surface).
-   * Disabled by default. Run `npx cap sync` and rebuild the native app after changing it.
-   * With Swift Package Manager and Gradle the sync hook adds the native code. CocoaPods also needs the `NativeSurface` subspec (see the README).
+   * Disabled by default. Run `bunx cap sync` and rebuild the native app after changing it.
+   * Nothing else to install: the sync hook adds the native code on iOS and Android.
    * @default false
    */
   nativeSurface?: boolean;
