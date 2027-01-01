@@ -117,22 +117,30 @@ To let users manage privacy choices later, call `showPrivacyOptionsForm()` from 
 
 For local testing on a real device, pass `debugGeography` and `testDeviceIdentifiers` to `requestConsentInfo()`.
 
-## In-feed banners with `@capgo/capacitor-native-surface` (OMID-compliant Mode B)
+## In-feed banners with Native Surface (OMID-compliant Mode B)
 
-For in-feed banners, install NativeSurface directly in the app so Capacitor discovers and registers it. Existing AdMob-only apps can skip this step.
+Turn it on in your Capacitor config, then sync. Nothing else to install or edit: the sync hook adds the native code on iOS and Android. AdMob-only apps leave it off and ship no extra code.
+
+```ts
+import type { CapacitorConfig } from '@capacitor/cli';
+import type { AdMobPlusConfig } from '@capgo/capacitor-admob';
+
+const config: CapacitorConfig = {
+  plugins: {
+    AdMobPlus: {
+      nativeSurface: true,
+    } satisfies AdMobPlusConfig,
+  },
+};
+
+export default config;
+```
 
 ```sh
-npm install @capgo/capacitor-native-surface@^9
-npx cap sync
+bunx cap sync
 ```
 
-SwiftPM links NativeSurface Core even in AdMob-only apps. Core 9.0.1 includes the `demo-camera` producer and AVFoundation. Banners never start the camera. To exclude this dependency, use the default CocoaPods Core subspec without NativeSurface.
-
-With CocoaPods, also select the optional subspec in your app target alongside the generated pods and run `pod install` from `ios/App`:
-
-```ruby
-pod 'CapgoCapacitorAdmob/NativeSurface', :path => '../../node_modules/@capgo/capacitor-admob'
-```
+Upgrading: Native Surface is now off until you set `nativeSurface: true`. If your app lists `@capgo/capacitor-native-surface` only for this plugin, remove it: this plugin brings it. Keep it (at 9.1.0 or later) only if your own code imports Native Surface.
 
 `AdMobBannerSurface` mounts a real native banner without capturing ad pixels. Android defaults to an overlay above the WebView. iOS requests same-layer placement but can fall back to an overlay. Use `setVisible(false)` whenever the banner would cover HTML such as sticky headers or modals.
 
@@ -731,7 +739,9 @@ In-feed ad events use `feedAdId` (same numeric id as `feedAdCreate`).
 
 Construct a type with a set of properties K of type T
 
-<code>{ [P in K]: T; }</code>
+<code>{
+ [P in K]: T;
+ }</code>
 
 
 ### Enums

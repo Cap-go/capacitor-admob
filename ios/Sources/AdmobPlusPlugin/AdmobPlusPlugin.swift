@@ -8,6 +8,9 @@ import CapgoNativeSurfaceCore
 #elseif canImport(CapgoCapacitorNativeSurface)
 import CapgoCapacitorNativeSurface
 #endif
+#if canImport(CapacitorNativeSurfacePlugin)
+import CapacitorNativeSurfacePlugin
+#endif
 
 @objc(AdmobPlusPlugin)
 public class AdmobPlusPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -54,6 +57,10 @@ public class AdmobPlusPlugin: CAPPlugin, CAPBridgedPlugin {
         let provider = AdMobBannerViewProvider(plugin: self)
         self.bannerViewProvider = provider
         NativeSurfaceRegistry.shared.registerViewProvider(provider)
+        #endif
+        #if canImport(CapacitorNativeSurfacePlugin) || canImport(CapgoCapacitorNativeSurface)
+        // Apps turn this on with plugins.AdMobPlus.nativeSurface; they never register NativeSurface themselves.
+        CapacitorNativeSurfacePlugin.ensureRegistered(on: bridge)
         #endif
     }
 

@@ -21,6 +21,21 @@ export enum MaxAdContentRating {
 }
 
 /**
+ * Static plugin options read from `plugins.AdMobPlus` in the Capacitor config at `cap sync`.
+ *
+ * @since 9.2.0
+ */
+export interface AdMobPlusConfig {
+  /**
+   * Compile in the in-feed banner host (`AdMobBannerSurface`, built on Native Surface).
+   * Disabled by default. Run `bunx cap sync` and rebuild the native app after changing it.
+   * Nothing else to install: the sync hook adds the native code on iOS and Android.
+   * @default false
+   */
+  nativeSurface?: boolean;
+}
+
+/**
  * Configuration options for AdMob.
  *
  * @since 1.0.0
