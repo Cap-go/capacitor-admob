@@ -23,7 +23,7 @@ import org.json.JSONObject
 
 @CapacitorPlugin(name = "AdMobPlus")
 class AdMobPlusPlugin : Plugin(), Helper.Adapter {
-    private val pluginVersion = "8.0.15"
+    private val pluginVersion = "9.2.0"
     private var helper: Helper? = null
     private var consentHelper: ConsentHelper? = null
     private var feedAdManager: FeedAdManager? = null
