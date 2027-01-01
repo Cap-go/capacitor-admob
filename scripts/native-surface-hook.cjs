@@ -38,8 +38,7 @@ function dependsDirectly(id, rootDir) {
 
 /** Stops the sync with a clear message for setups that would otherwise fail later in the native build. */
 function checkRequirements() {
-  const config = process.env.CAPACITOR_CONFIG ? JSON.parse(process.env.CAPACITOR_CONFIG) : {};
-  if (!hook.isEnabled(options, config)) return;
+  // Checked even when the option is off: the Capacitor CLI still wires a direct install into the Android build.
   const rootDir = process.env.CAPACITOR_ROOT_DIR || process.cwd();
   // A direct app install is what the Capacitor CLI wires in, and versions before 9.1.0 lack ensureRegistered.
   const surface = dependsDirectly('@capgo/capacitor-native-surface', rootDir)

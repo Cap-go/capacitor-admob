@@ -140,7 +140,7 @@ export default config;
 bunx cap sync
 ```
 
-Upgrading: Native Surface is now off until you set `nativeSurface: true`. If your app lists `@capgo/capacitor-native-surface` as its own dependency, remove it; this plugin brings it.
+Upgrading: Native Surface is now off until you set `nativeSurface: true`. If your app lists `@capgo/capacitor-native-surface` only for this plugin, remove it: this plugin brings it. Keep it (at 9.1.0 or later) only if your own code imports Native Surface.
 
 `AdMobBannerSurface` mounts a real native banner without capturing ad pixels. Android defaults to an overlay above the WebView. iOS requests same-layer placement but can fall back to an overlay. Use `setVisible(false)` whenever the banner would cover HTML such as sticky headers or modals.
 
@@ -739,7 +739,9 @@ In-feed ad events use `feedAdId` (same numeric id as `feedAdCreate`).
 
 Construct a type with a set of properties K of type T
 
-<code>{ [P in K]: T; }</code>
+<code>{
+ [P in K]: T;
+ }</code>
 
 
 ### Enums
